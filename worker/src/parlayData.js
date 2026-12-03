@@ -187,6 +187,8 @@ function pricedVoids(before, m, voids) {
 }
 const meta = async (env, year, week) =>
   env.PARLAY_DB.prepare("SELECT sacko, final_odds, final_payout FROM picks WHERE year = ?1 AND week = ?2 LIMIT 1").bind(year, week).first();
+/** A leg that changed drops its live score: the old game's score would show on the new leg until the next tick. */
+const dropLive = (env, year, week, player) => env.PARLAY_DB.prepare("DELETE FROM parlay_live WHERE k = ?1").bind(`${year}:${week}:${player}`);
 function upsert(env, year, week, player, m, row, extra = {}) {
   const v = { ...Object.fromEntries(PICK_FIELDS.map((f) => [f, row[f] ?? null])), result: row.result ?? null, detail: null, game_id: row.game_id || null, review: null, checked: null, ...extra };
   return env.PARLAY_DB.prepare(
@@ -217,7 +219,7 @@ export async function syncLegs(env, wk) {
   for (const e of entries) {
     const cur = old[e.player];
     if (e.removed) {
-      if (cur && cur.raw_pick && cur.raw_pick === e.raw_pick) stmts.push(upsert(env, wk.year, wk.week, e.player, m, {}));
+      if (cur && cur.raw_pick && cur.raw_pick === e.raw_pick) stmts.push(upsert(env, wk.year, wk.week, e.player, m, {}), dropLive(env, wk.year, wk.week, e.player));
       continue;
     }
     if (cur && (cur.raw_pick || "") === e.raw_pick) {
@@ -225,7 +227,7 @@ export async function syncLegs(env, wk) {
       if (e.game_id && !cur.game_id) stmts.push(env.PARLAY_DB.prepare("UPDATE picks SET game_id = ?1 WHERE year = ?2 AND week = ?3 AND player = ?4").bind(e.game_id, wk.year, wk.week, e.player));
       continue;
     }
-    stmts.push(upsert(env, wk.year, wk.week, e.player, m, { ...e, result: "Pending" }));
+    stmts.push(upsert(env, wk.year, wk.week, e.player, m, { ...e, result: "Pending" }), dropLive(env, wk.year, wk.week, e.player));
   }
   // A week has a row for every manager, as the sheet's 12-row block did.
   const legged = new Set(entries.filter((e) => !e.removed).map((e) => e.player));
@@ -287,13 +289,15 @@ export async function saveWeek(env, picks) {
   if (!Object.keys(clean).length) return { status: 400, body: { error: "no_picks" } };
   const m = { sacko: String(picks.sacko || "").trim() || null, final_odds: num(picks.final_odds), final_payout: num(picks.final_payout) };
   if (picks.dry_run) return { status: 200, body: { ok: true, dry_run: true, would: { ...m, rows: clean } } };
-  const stmts = names.map((p) => {
+  const stmts = names.flatMap((p) => {
     const c = clean[p];
     const was = byPlayer[p];
-    if (!c) return upsert(env, year, week, p, m, {});
+    if (!c) return [upsert(env, year, week, p, m, {}), dropLive(env, year, week, p)];
     const same = was && was.raw_pick === c.raw_pick && (was.result || "") === (c.result || "");
     // A row that didn't change keeps its detail, game and review notes.
-    return upsert(env, year, week, p, m, c, same ? { detail: was.detail, game_id: was.game_id, review: was.review, checked: was.checked } : { game_id: was && was.raw_pick === c.raw_pick ? was.game_id : null });
+    if (same) return [upsert(env, year, week, p, m, c, { detail: was.detail, game_id: was.game_id, review: was.review, checked: was.checked })];
+    const pick = upsert(env, year, week, p, m, c, { game_id: was && was.raw_pick === c.raw_pick ? was.game_id : null });
+    return was && was.raw_pick === c.raw_pick ? [pick] : [pick, dropLive(env, year, week, p)];
   });
   const priced = pricedVoids(existing[0], m, names.filter((p) => clean[p] && clean[p].result === "Void"));
   stmts.push(env.PARLAY_DB.prepare("UPDATE picks SET sacko = ?1, final_odds = ?2, final_payout = ?3, priced_voids = ?4 WHERE year = ?5 AND week = ?6").bind(m.sacko, m.final_odds, m.final_payout, priced, year, week));
