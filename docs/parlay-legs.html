@@ -719,7 +719,7 @@
     </div>`;
   }
   function propPanel(g, props){
-    let h = `<div class="more"><div class="picks">${props.map(b => `<button type="button" class="pick${st.bet === b ? ' on' : ''}" data-bet="${b}">${b}</button>`).join('')}</div>`;
+    let h = `<div class="more"><div class="picks">${props.map(b => `<button type="button" class="pick${st.bet === b ? ' on' : ''}" data-prop="${b}">${b}</button>`).join('')}</div>`;
     if (!isProp(st.bet || '')) return h + '</div>';
     if (!st.bet) return h + '</div>';
     const ids = [g.aid, g.hid];
@@ -931,7 +931,7 @@
       else { setPick(game, bet, /^\d$/.test(side) ? Number(side) : side); st.more = false; }
     }
     else if (d.more){ const was = st.gid === d.more && st.more; Object.assign(st, { gid: d.more, bet: null, side: null, player: null, tds: 1, line: '', odds: '', pq: '', more: !was }); if (!was) st.bet = (PROPS[byId(d.more).sport] || [])[0] || null; }
-    else if (d.bet) Object.assign(st, { bet: d.bet, side: null, player: null, tds: 1, line: '', odds: '' });
+    else if (d.prop) Object.assign(st, { bet: d.prop, side: null, player: null, tds: 1, line: '', odds: '' });
     else if (d.player){
       st.player = d.player; st.tds = 1;
       const p = st.bet === 'Anytime TD' && g && typeof tdOdds[g.id] === 'object' ? tdOdds[g.id][fold(d.player)] : null;
