@@ -199,8 +199,12 @@
   .fd-panel{ padding: 6px 12px 12px; }
   .fd{ display: grid; gap: 6px; }
   /* One day of the list (audit XI #15): skipped by the browser while off
-     screen, so a whole week of plays costs about what one screen does. */
-  .fd-dg{ display: grid; gap: 6px; content-visibility: auto; contain-intrinsic-size: auto 1400px; }
+     screen, so a whole week of plays costs about what one screen does.
+     Only its height is guessed: a guessed width (contain-intrinsic-size
+     with one value sets both) made every row 1400px wide and the panel
+     cut them off. The list's one column is the panel's width. */
+  .fd{ grid-template-columns: minmax(0, 1fr); }
+  .fd-dg{ display: grid; gap: 6px; content-visibility: auto; contain-intrinsic-block-size: auto 1400px; }
   /* Polish 1: each day says how many plays it has. */
   .fd-day{ display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--gold); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 10px 4px 0; }
   .fd-day .dc{ color: var(--text-dim); font-weight: 600; letter-spacing: 0.02em; text-transform: none; font-size: var(--fs-label); }
