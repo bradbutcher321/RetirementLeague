@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-12-11T21:08:38.537175+00:00",
+  "generated_at": "2026-12-16T00:35:19.920101+00:00",
   "median_era_start_year": 2025,
   "efficiency_start_year": 2019,
   "players": [
@@ -25,8 +25,8 @@
       "seasons": 12,
       "career": {
         "record": {
-          "reg_w": 100,
-          "reg_l": 90,
+          "reg_w": 101,
+          "reg_l": 91,
           "reg_t": 0,
           "playoff_w": 13,
           "playoff_l": 10,
@@ -36,18 +36,18 @@
         "win_rates": {
           "reg_pct": 52.6,
           "playoff_pct": 56.5,
-          "median_pct": 44.4
+          "median_pct": 46.4
         },
         "points": {
-          "total_pf": 19868.9,
-          "total_pa": 19194.26,
-          "avg_pf": 102.42,
-          "avg_pa": 98.94
+          "total_pf": 19993.28,
+          "total_pa": 19321.8,
+          "avg_pf": 102.53,
+          "avg_pa": 99.09
         },
         "median": {
-          "wins": 12,
+          "wins": 13,
           "losses": 15,
-          "pct": 44.4
+          "pct": 46.4
         },
         "standings": {
           "reg_season_champs": 0,
@@ -68,7 +68,7 @@
         "biggest_loss_margin": 89.52,
         "lowest_loss_margin": 0.42,
         "close_wins": 6,
-        "close_losses": 11,
+        "close_losses": 12,
         "blowout_wins": 15,
         "blowout_losses": 12
       },
@@ -76,25 +76,25 @@
         "head_to_head": {
           "longest_win": 6,
           "longest_loss": 7,
-          "current": -1
+          "current": -2
         },
         "combined": {
           "longest_win": 6,
           "longest_loss": 7,
-          "current": -2
+          "current": 1
         },
         "median": {
           "longest_win": 3,
           "longest_loss": 5,
-          "current": -1
+          "current": 1
         }
       },
       "rivalries": {
         "nemesis": {
           "opponent": "Kris",
           "wins": 7,
-          "losses": 11,
-          "win_pct": 38.9
+          "losses": 12,
+          "win_pct": 36.8
         },
         "favorite_opponent": {
           "opponent": "TJ",
@@ -178,8 +178,8 @@
           {
             "opponent": "Kris",
             "wins": 7,
-            "losses": 11,
-            "win_pct": 38.9
+            "losses": 12,
+            "win_pct": 36.8
           }
         ]
       },
@@ -328,20 +328,20 @@
         {
           "year": 2026,
           "team_name": "Ye for Prez",
-          "reg_record": "9-17",
+          "reg_record": "10-18",
           "reg_standing": 10,
           "made_playoffs": false,
           "playoff_record": null,
-          "final_standing": 0,
+          "final_standing": 10,
           "champion": false,
-          "points_for": 1164.04
+          "points_for": 1288.42
         }
       ],
       "efficiency": {
-        "games_analyzed": 128,
+        "games_analyzed": 129,
         "career_pct": 89.5,
-        "points_left_on_bench": 1550.06,
-        "avg_points_left": 12.11,
+        "points_left_on_bench": 1552.96,
+        "avg_points_left": 12.04,
         "perfect_lineups": 14,
         "worst_game": {
           "year": 2021,
@@ -363,16 +363,16 @@
         "optimal_record": {
           "actual": {
             "w": 55,
-            "l": 54,
+            "l": 55,
             "t": 0
           },
           "optimal": {
             "w": 73,
-            "l": 36,
+            "l": 37,
             "t": 0
           },
           "extra_wins": 18,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -412,16 +412,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 91.4
+            "games": 14,
+            "pct": 92.0
           }
         ]
       },
       "all_play": {
-        "w": 842,
-        "l": 707,
+        "w": 851,
+        "l": 709,
         "t": 0,
-        "pct": 54.4
+        "pct": 54.6
       }
     },
     {
@@ -486,8 +486,8 @@
       "seasons": 12,
       "career": {
         "record": {
-          "reg_w": 103,
-          "reg_l": 87,
+          "reg_w": 104,
+          "reg_l": 88,
           "reg_t": 0,
           "playoff_w": 13,
           "playoff_l": 4,
@@ -497,18 +497,18 @@
         "win_rates": {
           "reg_pct": 54.2,
           "playoff_pct": 76.5,
-          "median_pct": 48.1
+          "median_pct": 46.4
         },
         "points": {
-          "total_pf": 20220.54,
-          "total_pa": 18994.12,
-          "avg_pf": 104.23,
-          "avg_pa": 97.91
+          "total_pf": 20305.28,
+          "total_pa": 19078.84,
+          "avg_pf": 104.13,
+          "avg_pa": 97.84
         },
         "median": {
           "wins": 13,
-          "losses": 14,
-          "pct": 48.1
+          "losses": 15,
+          "pct": 46.4
         },
         "standings": {
           "reg_season_champs": 3,
@@ -525,10 +525,10 @@
         "highest_score": 162.78,
         "lowest_score": 38.5,
         "biggest_win_margin": 108.58,
-        "lowest_win_margin": 0.08,
+        "lowest_win_margin": 0.02,
         "biggest_loss_margin": 87.54,
         "lowest_loss_margin": 0.12,
-        "close_wins": 14,
+        "close_wins": 15,
         "close_losses": 10,
         "blowout_wins": 17,
         "blowout_losses": 9
@@ -537,17 +537,17 @@
         "head_to_head": {
           "longest_win": 10,
           "longest_loss": 7,
-          "current": 1
+          "current": 2
         },
         "combined": {
           "longest_win": 10,
           "longest_loss": 7,
-          "current": 2
+          "current": -1
         },
         "median": {
           "longest_win": 4,
           "longest_loss": 6,
-          "current": 1
+          "current": -1
         }
       },
       "rivalries": {
@@ -558,12 +558,18 @@
           "win_pct": 16.7
         },
         "favorite_opponent": {
-          "opponent": "Collin",
-          "wins": 10,
-          "losses": 5,
+          "opponent": "Joe K",
+          "wins": 16,
+          "losses": 8,
           "win_pct": 66.7
         },
         "all": [
+          {
+            "opponent": "Joe K",
+            "wins": 16,
+            "losses": 8,
+            "win_pct": 66.7
+          },
           {
             "opponent": "Collin",
             "wins": 10,
@@ -572,12 +578,6 @@
           },
           {
             "opponent": "Jeff",
-            "wins": 15,
-            "losses": 8,
-            "win_pct": 65.2
-          },
-          {
-            "opponent": "Joe K",
             "wins": 15,
             "losses": 8,
             "win_pct": 65.2
@@ -651,7 +651,7 @@
         "best_position": 1,
         "worst_position": 10
       },
-      "weekly_sackos": 1,
+      "weekly_sackos": 2,
       "money": {
         "total_dues": 1600.0,
         "net_result": 2730.0,
@@ -783,20 +783,20 @@
         {
           "year": 2026,
           "team_name": "Flanders And The Funky Bunch",
-          "reg_record": "11-15",
+          "reg_record": "12-16",
           "reg_standing": 8,
           "made_playoffs": false,
           "playoff_record": null,
-          "final_standing": 0,
+          "final_standing": 8,
           "champion": false,
-          "points_for": 1216.58
+          "points_for": 1301.32
         }
       ],
       "efficiency": {
-        "games_analyzed": 127,
+        "games_analyzed": 128,
         "career_pct": 88.6,
-        "points_left_on_bench": 1777.8,
-        "avg_points_left": 14.0,
+        "points_left_on_bench": 1788.3,
+        "avg_points_left": 13.97,
         "perfect_lineups": 13,
         "worst_game": {
           "year": 2019,
@@ -817,17 +817,17 @@
         },
         "optimal_record": {
           "actual": {
-            "w": 67,
+            "w": 68,
             "l": 42,
             "t": 0
           },
           "optimal": {
-            "w": 80,
+            "w": 81,
             "l": 29,
             "t": 0
           },
           "extra_wins": 13,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -867,16 +867,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
+            "games": 14,
             "pct": 90.1
           }
         ]
       },
       "all_play": {
-        "w": 885,
-        "l": 663,
+        "w": 890,
+        "l": 669,
         "t": 1,
-        "pct": 57.2
+        "pct": 57.1
       }
     },
     {
@@ -897,7 +897,7 @@
       "career": {
         "record": {
           "reg_w": 77,
-          "reg_l": 113,
+          "reg_l": 115,
           "reg_t": 0,
           "playoff_w": 2,
           "playoff_l": 4,
@@ -905,20 +905,20 @@
           "consolation_l": 14
         },
         "win_rates": {
-          "reg_pct": 40.5,
+          "reg_pct": 40.1,
           "playoff_pct": 33.3,
-          "median_pct": 25.9
+          "median_pct": 25.0
         },
         "points": {
-          "total_pf": 18218.8,
-          "total_pa": 19316.0,
-          "avg_pf": 93.91,
-          "avg_pa": 99.57
+          "total_pf": 18291.26,
+          "total_pa": 19398.04,
+          "avg_pf": 93.8,
+          "avg_pa": 99.48
         },
         "median": {
           "wins": 7,
-          "losses": 20,
-          "pct": 25.9
+          "losses": 21,
+          "pct": 25.0
         },
         "standings": {
           "reg_season_champs": 1,
@@ -947,17 +947,17 @@
         "head_to_head": {
           "longest_win": 6,
           "longest_loss": 9,
-          "current": -1
+          "current": -2
         },
         "combined": {
           "longest_win": 6,
           "longest_loss": 14,
-          "current": -2
+          "current": -4
         },
         "median": {
           "longest_win": 2,
           "longest_loss": 7,
-          "current": -1
+          "current": -2
         }
       },
       "rivalries": {
@@ -1019,8 +1019,8 @@
           {
             "opponent": "Jon",
             "wins": 4,
-            "losses": 4,
-            "win_pct": 50.0
+            "losses": 5,
+            "win_pct": 44.4
           },
           {
             "opponent": "Joe K",
@@ -1205,20 +1205,20 @@
         {
           "year": 2026,
           "team_name": "Your Local Donnie's",
-          "reg_record": "5-21",
+          "reg_record": "5-23",
           "reg_standing": 12,
           "made_playoffs": false,
           "playoff_record": null,
-          "final_standing": 0,
+          "final_standing": 12,
           "champion": false,
-          "points_for": 1088.56
+          "points_for": 1161.02
         }
       ],
       "efficiency": {
-        "games_analyzed": 130,
-        "career_pct": 87.5,
-        "points_left_on_bench": 1687.74,
-        "avg_points_left": 12.98,
+        "games_analyzed": 131,
+        "career_pct": 87.6,
+        "points_left_on_bench": 1691.34,
+        "avg_points_left": 12.91,
         "perfect_lineups": 12,
         "worst_game": {
           "year": 2025,
@@ -1240,16 +1240,16 @@
         "optimal_record": {
           "actual": {
             "w": 36,
-            "l": 73,
+            "l": 74,
             "t": 0
           },
           "optimal": {
             "w": 58,
-            "l": 51,
+            "l": 52,
             "t": 0
           },
           "extra_wins": 22,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -1289,16 +1289,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 90.8
+            "games": 14,
+            "pct": 91.1
           }
         ]
       },
       "all_play": {
-        "w": 647,
-        "l": 902,
+        "w": 648,
+        "l": 912,
         "t": 0,
-        "pct": 41.8
+        "pct": 41.5
       }
     },
     {
@@ -1333,8 +1333,8 @@
       "seasons": 12,
       "career": {
         "record": {
-          "reg_w": 109,
-          "reg_l": 81,
+          "reg_w": 110,
+          "reg_l": 82,
           "reg_t": 0,
           "playoff_w": 10,
           "playoff_l": 12,
@@ -1342,20 +1342,20 @@
           "consolation_l": 4
         },
         "win_rates": {
-          "reg_pct": 57.4,
+          "reg_pct": 57.3,
           "playoff_pct": 45.5,
-          "median_pct": 77.8
+          "median_pct": 78.6
         },
         "points": {
-          "total_pf": 19545.38,
-          "total_pa": 19179.26,
-          "avg_pf": 100.75,
-          "avg_pa": 98.86
+          "total_pf": 19657.66,
+          "total_pa": 19294.22,
+          "avg_pf": 100.81,
+          "avg_pa": 98.94
         },
         "median": {
-          "wins": 21,
+          "wins": 22,
           "losses": 6,
-          "pct": 77.8
+          "pct": 78.6
         },
         "standings": {
           "reg_season_champs": 0,
@@ -1376,7 +1376,7 @@
         "biggest_loss_margin": 86.98,
         "lowest_loss_margin": 0.08,
         "close_wins": 12,
-        "close_losses": 11,
+        "close_losses": 12,
         "blowout_wins": 8,
         "blowout_losses": 7
       },
@@ -1384,17 +1384,17 @@
         "head_to_head": {
           "longest_win": 5,
           "longest_loss": 5,
-          "current": 1
+          "current": -1
         },
         "combined": {
           "longest_win": 6,
           "longest_loss": 5,
-          "current": 3
+          "current": 1
         },
         "median": {
-          "longest_win": 7,
+          "longest_win": 8,
           "longest_loss": 2,
-          "current": 7
+          "current": 8
         }
       },
       "rivalries": {
@@ -1436,12 +1436,6 @@
             "win_pct": 71.4
           },
           {
-            "opponent": "Jeff",
-            "wins": 12,
-            "losses": 8,
-            "win_pct": 60.0
-          },
-          {
             "opponent": "Corey",
             "wins": 3,
             "losses": 2,
@@ -1452,6 +1446,12 @@
             "wins": 9,
             "losses": 6,
             "win_pct": 60.0
+          },
+          {
+            "opponent": "Jeff",
+            "wins": 12,
+            "losses": 9,
+            "win_pct": 57.1
           },
           {
             "opponent": "Kris",
@@ -1642,21 +1642,21 @@
         {
           "year": 2026,
           "team_name": "The Cubicle Warrior",
-          "reg_record": "18-8",
-          "reg_standing": 3,
+          "reg_record": "19-9",
+          "reg_standing": 4,
           "made_playoffs": false,
           "playoff_record": null,
           "final_standing": 0,
           "champion": false,
-          "points_for": 1334.16
+          "points_for": 1446.44
         }
       ],
       "efficiency": {
-        "games_analyzed": 129,
-        "career_pct": 89.3,
+        "games_analyzed": 130,
+        "career_pct": 89.4,
         "points_left_on_bench": 1623.1,
-        "avg_points_left": 12.58,
-        "perfect_lineups": 17,
+        "avg_points_left": 12.49,
+        "perfect_lineups": 18,
         "worst_game": {
           "year": 2020,
           "week": 7,
@@ -1677,16 +1677,16 @@
         "optimal_record": {
           "actual": {
             "w": 61,
-            "l": 48,
+            "l": 49,
             "t": 0
           },
           "optimal": {
             "w": 81,
-            "l": 28,
+            "l": 29,
             "t": 0
           },
           "extra_wins": 20,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -1726,16 +1726,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 89.4
+            "games": 14,
+            "pct": 90.2
           }
         ]
       },
       "all_play": {
-        "w": 828,
-        "l": 720,
+        "w": 835,
+        "l": 724,
         "t": 1,
-        "pct": 53.5
+        "pct": 53.6
       }
     },
     {
@@ -1796,7 +1796,7 @@
       "career": {
         "record": {
           "reg_w": 88,
-          "reg_l": 102,
+          "reg_l": 104,
           "reg_t": 0,
           "playoff_w": 7,
           "playoff_l": 7,
@@ -1804,20 +1804,20 @@
           "consolation_l": 7
         },
         "win_rates": {
-          "reg_pct": 46.3,
+          "reg_pct": 45.8,
           "playoff_pct": 50.0,
-          "median_pct": 44.4
+          "median_pct": 42.9
         },
         "points": {
-          "total_pf": 18943.54,
-          "total_pa": 19231.86,
-          "avg_pf": 97.65,
-          "avg_pa": 99.13
+          "total_pf": 19028.26,
+          "total_pa": 19316.6,
+          "avg_pf": 97.58,
+          "avg_pa": 99.06
         },
         "median": {
           "wins": 12,
-          "losses": 15,
-          "pct": 44.4
+          "losses": 16,
+          "pct": 42.9
         },
         "standings": {
           "reg_season_champs": 1,
@@ -1836,9 +1836,9 @@
         "biggest_win_margin": 70.34,
         "lowest_win_margin": 0.06,
         "biggest_loss_margin": 103.28,
-        "lowest_loss_margin": 0.1,
+        "lowest_loss_margin": 0.02,
         "close_wins": 12,
-        "close_losses": 16,
+        "close_losses": 17,
         "blowout_wins": 6,
         "blowout_losses": 13
       },
@@ -1846,17 +1846,17 @@
         "head_to_head": {
           "longest_win": 9,
           "longest_loss": 5,
-          "current": -3
+          "current": -4
         },
         "combined": {
           "longest_win": 9,
           "longest_loss": 9,
-          "current": -4
+          "current": -6
         },
         "median": {
           "longest_win": 3,
           "longest_loss": 5,
-          "current": -2
+          "current": -3
         }
       },
       "rivalries": {
@@ -1936,8 +1936,8 @@
           {
             "opponent": "Flanders",
             "wins": 8,
-            "losses": 15,
-            "win_pct": 34.8
+            "losses": 16,
+            "win_pct": 33.3
           },
           {
             "opponent": "Joe G",
@@ -2098,20 +2098,20 @@
         {
           "year": 2026,
           "team_name": "Kirk'n Hard",
-          "reg_record": "11-15",
+          "reg_record": "11-17",
           "reg_standing": 9,
           "made_playoffs": false,
           "playoff_record": null,
-          "final_standing": 0,
+          "final_standing": 9,
           "champion": false,
-          "points_for": 1197.88
+          "points_for": 1282.6
         }
       ],
       "efficiency": {
-        "games_analyzed": 130,
-        "career_pct": 88.4,
-        "points_left_on_bench": 1675.74,
-        "avg_points_left": 12.89,
+        "games_analyzed": 131,
+        "career_pct": 88.3,
+        "points_left_on_bench": 1690.24,
+        "avg_points_left": 12.9,
         "perfect_lineups": 9,
         "worst_game": {
           "year": 2025,
@@ -2133,16 +2133,16 @@
         "optimal_record": {
           "actual": {
             "w": 48,
-            "l": 61,
+            "l": 62,
             "t": 0
           },
           "optimal": {
-            "w": 69,
+            "w": 70,
             "l": 40,
             "t": 0
           },
-          "extra_wins": 21,
-          "games": 109
+          "extra_wins": 22,
+          "games": 110
         },
         "by_season": [
           {
@@ -2182,16 +2182,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 90.6
+            "games": 14,
+            "pct": 90.2
           }
         ]
       },
       "all_play": {
-        "w": 742,
-        "l": 807,
+        "w": 746,
+        "l": 814,
         "t": 0,
-        "pct": 47.9
+        "pct": 47.8
       }
     },
     {
@@ -2241,8 +2241,8 @@
       "seasons": 12,
       "career": {
         "record": {
-          "reg_w": 100,
-          "reg_l": 90,
+          "reg_w": 101,
+          "reg_l": 91,
           "reg_t": 0,
           "playoff_w": 9,
           "playoff_l": 6,
@@ -2252,28 +2252,28 @@
         "win_rates": {
           "reg_pct": 52.6,
           "playoff_pct": 60.0,
-          "median_pct": 74.1
+          "median_pct": 71.4
         },
         "points": {
-          "total_pf": 19299.9,
-          "total_pa": 18919.36,
-          "avg_pf": 99.48,
-          "avg_pa": 97.52
+          "total_pf": 19383.4,
+          "total_pa": 18990.54,
+          "avg_pf": 98.89,
+          "avg_pa": 96.89
         },
         "median": {
           "wins": 20,
-          "losses": 7,
-          "pct": 74.1
+          "losses": 8,
+          "pct": 71.4
         },
         "standings": {
           "reg_season_champs": 2,
           "best_regular_finish": 1,
           "worst_regular_finish": 10,
-          "playoff_appearances": 6,
+          "playoff_appearances": 7,
           "champ_appearances": 3,
           "championships": 3,
           "sackos": 1,
-          "byes": 2
+          "byes": 3
         }
       },
       "extremes": {
@@ -2292,17 +2292,17 @@
         "head_to_head": {
           "longest_win": 10,
           "longest_loss": 6,
-          "current": -1
+          "current": 1
         },
         "combined": {
           "longest_win": 12,
           "longest_loss": 6,
-          "current": -2
+          "current": -1
         },
         "median": {
           "longest_win": 6,
-          "longest_loss": 1,
-          "current": -1
+          "longest_loss": 2,
+          "current": -2
         }
       },
       "rivalries": {
@@ -2380,16 +2380,16 @@
             "win_pct": 41.2
           },
           {
+            "opponent": "Ben",
+            "wins": 7,
+            "losses": 10,
+            "win_pct": 41.2
+          },
+          {
             "opponent": "Chappy",
             "wins": 2,
             "losses": 3,
             "win_pct": 40.0
-          },
-          {
-            "opponent": "Ben",
-            "wins": 6,
-            "losses": 10,
-            "win_pct": 37.5
           },
           {
             "opponent": "TJ",
@@ -2550,20 +2550,20 @@
         {
           "year": 2026,
           "team_name": "BIG BALL(er)S",
-          "reg_record": "20-6",
+          "reg_record": "21-7",
           "reg_standing": 1,
-          "made_playoffs": false,
-          "playoff_record": null,
+          "made_playoffs": true,
+          "playoff_record": "0-0",
           "final_standing": 0,
           "champion": false,
-          "points_for": 1568.58
+          "points_for": 1652.08
         }
       ],
       "efficiency": {
-        "games_analyzed": 129,
+        "games_analyzed": 130,
         "career_pct": 88.2,
-        "points_left_on_bench": 1794.0,
-        "avg_points_left": 13.91,
+        "points_left_on_bench": 1797.3,
+        "avg_points_left": 13.83,
         "perfect_lineups": 14,
         "worst_game": {
           "year": 2019,
@@ -2584,17 +2584,17 @@
         },
         "optimal_record": {
           "actual": {
-            "w": 54,
+            "w": 55,
             "l": 55,
             "t": 0
           },
           "optimal": {
-            "w": 72,
+            "w": 73,
             "l": 37,
             "t": 0
           },
           "extra_wins": 18,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -2634,16 +2634,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 94.2
+            "games": 14,
+            "pct": 94.3
           }
         ]
       },
       "all_play": {
-        "w": 773,
-        "l": 776,
+        "w": 776,
+        "l": 784,
         "t": 0,
-        "pct": 49.9
+        "pct": 49.7
       }
     },
     {
@@ -2698,7 +2698,7 @@
       "seasons": 12,
       "career": {
         "record": {
-          "reg_w": 73,
+          "reg_w": 75,
           "reg_l": 117,
           "reg_t": 0,
           "playoff_w": 4,
@@ -2707,20 +2707,20 @@
           "consolation_l": 13
         },
         "win_rates": {
-          "reg_pct": 38.4,
+          "reg_pct": 39.1,
           "playoff_pct": 50.0,
-          "median_pct": 25.9
+          "median_pct": 28.6
         },
         "points": {
-          "total_pf": 18516.98,
-          "total_pa": 19398.74,
-          "avg_pf": 95.45,
-          "avg_pa": 99.99
+          "total_pf": 18631.94,
+          "total_pa": 19511.02,
+          "avg_pf": 95.55,
+          "avg_pa": 100.06
         },
         "median": {
-          "wins": 7,
+          "wins": 8,
           "losses": 20,
-          "pct": 25.9
+          "pct": 28.6
         },
         "standings": {
           "reg_season_champs": 1,
@@ -2740,7 +2740,7 @@
         "lowest_win_margin": 0.2,
         "biggest_loss_margin": 108.58,
         "lowest_loss_margin": 0.36,
-        "close_wins": 7,
+        "close_wins": 8,
         "close_losses": 14,
         "blowout_wins": 6,
         "blowout_losses": 16
@@ -2749,17 +2749,17 @@
         "head_to_head": {
           "longest_win": 6,
           "longest_loss": 16,
-          "current": -1
+          "current": 1
         },
         "combined": {
           "longest_win": 6,
           "longest_loss": 14,
-          "current": -3
+          "current": 2
         },
         "median": {
           "longest_win": 2,
           "longest_loss": 6,
-          "current": -3
+          "current": 1
         }
       },
       "rivalries": {
@@ -2801,16 +2801,16 @@
             "win_pct": 57.1
           },
           {
+            "opponent": "Joe G",
+            "wins": 9,
+            "losses": 12,
+            "win_pct": 42.9
+          },
+          {
             "opponent": "Brad",
             "wins": 7,
             "losses": 10,
             "win_pct": 41.2
-          },
-          {
-            "opponent": "Joe G",
-            "wins": 8,
-            "losses": 12,
-            "win_pct": 40.0
           },
           {
             "opponent": "Chad",
@@ -2869,7 +2869,7 @@
         "best_position": 1,
         "worst_position": 11
       },
-      "weekly_sackos": 4,
+      "weekly_sackos": 3,
       "money": {
         "total_dues": 1600.0,
         "net_result": -1010.0,
@@ -3001,20 +3001,20 @@
         {
           "year": 2026,
           "team_name": "Oviedo Ballknowers",
-          "reg_record": "12-14",
+          "reg_record": "14-14",
           "reg_standing": 7,
           "made_playoffs": false,
           "playoff_record": null,
-          "final_standing": 0,
+          "final_standing": 7,
           "champion": false,
-          "points_for": 1191.86
+          "points_for": 1306.82
         }
       ],
       "efficiency": {
-        "games_analyzed": 129,
-        "career_pct": 87.1,
-        "points_left_on_bench": 1832.76,
-        "avg_points_left": 14.21,
+        "games_analyzed": 130,
+        "career_pct": 87.2,
+        "points_left_on_bench": 1836.36,
+        "avg_points_left": 14.13,
         "perfect_lineups": 9,
         "worst_game": {
           "year": 2019,
@@ -3035,17 +3035,17 @@
         },
         "optimal_record": {
           "actual": {
-            "w": 46,
+            "w": 47,
             "l": 63,
             "t": 0
           },
           "optimal": {
-            "w": 66,
+            "w": 67,
             "l": 43,
             "t": 0
           },
           "extra_wins": 20,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -3085,16 +3085,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 88.6
+            "games": 14,
+            "pct": 89.3
           }
         ]
       },
       "all_play": {
-        "w": 674,
-        "l": 875,
+        "w": 682,
+        "l": 878,
         "t": 0,
-        "pct": 43.5
+        "pct": 43.7
       }
     },
     {
@@ -3125,7 +3125,7 @@
       "career": {
         "record": {
           "reg_w": 84,
-          "reg_l": 78,
+          "reg_l": 80,
           "reg_t": 0,
           "playoff_w": 7,
           "playoff_l": 5,
@@ -3133,20 +3133,20 @@
           "consolation_l": 7
         },
         "win_rates": {
-          "reg_pct": 51.9,
+          "reg_pct": 51.2,
           "playoff_pct": 58.3,
-          "median_pct": 33.3
+          "median_pct": 32.1
         },
         "points": {
-          "total_pf": 16293.86,
-          "total_pa": 15775.04,
-          "avg_pf": 100.58,
-          "avg_pa": 97.38
+          "total_pf": 16365.04,
+          "total_pa": 15858.54,
+          "avg_pf": 100.4,
+          "avg_pa": 97.29
         },
         "median": {
           "wins": 9,
-          "losses": 18,
-          "pct": 33.3
+          "losses": 19,
+          "pct": 32.1
         },
         "standings": {
           "reg_season_champs": 1,
@@ -3175,17 +3175,17 @@
         "head_to_head": {
           "longest_win": 6,
           "longest_loss": 5,
-          "current": 1
+          "current": -1
         },
         "combined": {
           "longest_win": 6,
           "longest_loss": 6,
-          "current": 2
+          "current": -2
         },
         "median": {
           "longest_win": 2,
           "longest_loss": 6,
-          "current": 1
+          "current": -1
         }
       },
       "rivalries": {
@@ -3217,8 +3217,8 @@
           {
             "opponent": "Chad",
             "wins": 10,
-            "losses": 6,
-            "win_pct": 62.5
+            "losses": 7,
+            "win_pct": 58.8
           },
           {
             "opponent": "TJ",
@@ -3277,8 +3277,8 @@
         ]
       },
       "moves": {
-        "total": 200,
-        "avg_per_season": 20.0,
+        "total": 202,
+        "avg_per_season": 20.2,
         "busiest_season": {
           "year": 2020,
           "moves": 31
@@ -3289,7 +3289,7 @@
         "best_position": 3,
         "worst_position": 10
       },
-      "weekly_sackos": 0,
+      "weekly_sackos": 1,
       "money": {
         "total_dues": 1500.0,
         "net_result": 150.0,
@@ -3399,20 +3399,20 @@
         {
           "year": 2026,
           "team_name": "Bart Harley Jarvis Fan Club",
-          "reg_record": "15-11",
+          "reg_record": "15-13",
           "reg_standing": 5,
           "made_playoffs": false,
           "playoff_record": null,
           "final_standing": 0,
           "champion": false,
-          "points_for": 1252.3
+          "points_for": 1323.48
         }
       ],
       "efficiency": {
-        "games_analyzed": 127,
+        "games_analyzed": 128,
         "career_pct": 87.6,
-        "points_left_on_bench": 1875.66,
-        "avg_points_left": 14.77,
+        "points_left_on_bench": 1884.26,
+        "avg_points_left": 14.72,
         "perfect_lineups": 11,
         "worst_game": {
           "year": 2023,
@@ -3434,16 +3434,16 @@
         "optimal_record": {
           "actual": {
             "w": 66,
-            "l": 43,
+            "l": 44,
             "t": 0
           },
           "optimal": {
             "w": 80,
-            "l": 29,
+            "l": 30,
             "t": 0
           },
           "extra_wins": 14,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -3483,16 +3483,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 86.7
+            "games": 14,
+            "pct": 86.8
           }
         ]
       },
       "all_play": {
         "w": 691,
-        "l": 662,
+        "l": 673,
         "t": 0,
-        "pct": 51.1
+        "pct": 50.7
       }
     },
     {
@@ -3532,7 +3532,7 @@
       "seasons": 10,
       "career": {
         "record": {
-          "reg_w": 85,
+          "reg_w": 87,
           "reg_l": 77,
           "reg_t": 0,
           "playoff_w": 5,
@@ -3541,20 +3541,20 @@
           "consolation_l": 4
         },
         "win_rates": {
-          "reg_pct": 52.5,
+          "reg_pct": 53.0,
           "playoff_pct": 38.5,
-          "median_pct": 66.7
+          "median_pct": 67.9
         },
         "points": {
-          "total_pf": 16305.06,
-          "total_pa": 15804.7,
-          "avg_pf": 100.65,
-          "avg_pa": 97.56
+          "total_pf": 16432.6,
+          "total_pa": 15929.08,
+          "avg_pf": 100.81,
+          "avg_pa": 97.72
         },
         "median": {
-          "wins": 18,
+          "wins": 19,
           "losses": 9,
-          "pct": 66.7
+          "pct": 67.9
         },
         "standings": {
           "reg_season_champs": 1,
@@ -3574,7 +3574,7 @@
         "lowest_win_margin": 0.56,
         "biggest_loss_margin": 108.08,
         "lowest_loss_margin": 0.14,
-        "close_wins": 6,
+        "close_wins": 7,
         "close_losses": 9,
         "blowout_wins": 9,
         "blowout_losses": 5
@@ -3583,17 +3583,17 @@
         "head_to_head": {
           "longest_win": 6,
           "longest_loss": 6,
-          "current": 2
+          "current": 3
         },
         "combined": {
           "longest_win": 12,
           "longest_loss": 6,
-          "current": 4
+          "current": 6
         },
         "median": {
           "longest_win": 6,
           "longest_loss": 2,
-          "current": 2
+          "current": 3
         }
       },
       "rivalries": {
@@ -3630,9 +3630,9 @@
           },
           {
             "opponent": "Brad",
-            "wins": 11,
+            "wins": 12,
             "losses": 7,
-            "win_pct": 61.1
+            "win_pct": 63.2
           },
           {
             "opponent": "Jon",
@@ -3807,20 +3807,20 @@
         {
           "year": 2026,
           "team_name": "SLIMETIME BABY",
-          "reg_record": "17-9",
-          "reg_standing": 4,
+          "reg_record": "19-9",
+          "reg_standing": 3,
           "made_playoffs": false,
           "playoff_record": null,
           "final_standing": 0,
           "champion": false,
-          "points_for": 1365.02
+          "points_for": 1492.56
         }
       ],
       "efficiency": {
-        "games_analyzed": 128,
-        "career_pct": 89.1,
-        "points_left_on_bench": 1586.78,
-        "avg_points_left": 12.4,
+        "games_analyzed": 129,
+        "career_pct": 89.2,
+        "points_left_on_bench": 1589.48,
+        "avg_points_left": 12.32,
         "perfect_lineups": 15,
         "worst_game": {
           "year": 2023,
@@ -3841,17 +3841,17 @@
         },
         "optimal_record": {
           "actual": {
-            "w": 52,
+            "w": 53,
             "l": 57,
             "t": 0
           },
           "optimal": {
-            "w": 73,
+            "w": 74,
             "l": 36,
             "t": 0
           },
           "extra_wins": 21,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -3891,16 +3891,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 92.1
+            "games": 14,
+            "pct": 92.6
           }
         ]
       },
       "all_play": {
-        "w": 688,
-        "l": 665,
+        "w": 698,
+        "l": 666,
         "t": 0,
-        "pct": 50.8
+        "pct": 51.2
       }
     },
     {
@@ -3950,8 +3950,8 @@
       "seasons": 8,
       "career": {
         "record": {
-          "reg_w": 72,
-          "reg_l": 64,
+          "reg_w": 73,
+          "reg_l": 65,
           "reg_t": 0,
           "playoff_w": 3,
           "playoff_l": 8,
@@ -3961,18 +3961,18 @@
         "win_rates": {
           "reg_pct": 52.9,
           "playoff_pct": 27.3,
-          "median_pct": 51.9
+          "median_pct": 53.6
         },
         "points": {
-          "total_pf": 13283.56,
-          "total_pa": 13138.16,
-          "avg_pf": 102.18,
-          "avg_pa": 101.06
+          "total_pf": 13372.72,
+          "total_pa": 13267.0,
+          "avg_pf": 102.08,
+          "avg_pa": 101.27
         },
         "median": {
-          "wins": 14,
+          "wins": 15,
           "losses": 13,
-          "pct": 51.9
+          "pct": 53.6
         },
         "standings": {
           "reg_season_champs": 1,
@@ -4001,7 +4001,7 @@
         "head_to_head": {
           "longest_win": 10,
           "longest_loss": 7,
-          "current": -2
+          "current": -3
         },
         "combined": {
           "longest_win": 10,
@@ -4011,7 +4011,7 @@
         "median": {
           "longest_win": 5,
           "longest_loss": 4,
-          "current": 1
+          "current": 2
         }
       },
       "rivalries": {
@@ -4041,16 +4041,16 @@
             "win_pct": 63.6
           },
           {
-            "opponent": "TJ",
-            "wins": 5,
-            "losses": 3,
-            "win_pct": 62.5
-          },
-          {
             "opponent": "Kris",
             "wins": 8,
             "losses": 6,
             "win_pct": 57.1
+          },
+          {
+            "opponent": "TJ",
+            "wins": 5,
+            "losses": 4,
+            "win_pct": 55.6
           },
           {
             "opponent": "Chad",
@@ -4197,20 +4197,20 @@
         {
           "year": 2026,
           "team_name": "Awh Shoughs",
-          "reg_record": "8-18",
+          "reg_record": "9-19",
           "reg_standing": 11,
           "made_playoffs": false,
           "playoff_record": null,
-          "final_standing": 0,
+          "final_standing": 11,
           "champion": false,
-          "points_for": 1175.44
+          "points_for": 1264.6
         }
       ],
       "efficiency": {
-        "games_analyzed": 129,
-        "career_pct": 86.4,
-        "points_left_on_bench": 2069.68,
-        "avg_points_left": 16.04,
+        "games_analyzed": 130,
+        "career_pct": 86.3,
+        "points_left_on_bench": 2108.6,
+        "avg_points_left": 16.22,
         "perfect_lineups": 8,
         "worst_game": {
           "year": 2023,
@@ -4232,16 +4232,16 @@
         "optimal_record": {
           "actual": {
             "w": 58,
-            "l": 51,
+            "l": 52,
             "t": 0
           },
           "optimal": {
             "w": 77,
-            "l": 32,
+            "l": 33,
             "t": 0
           },
           "extra_wins": 19,
-          "games": 109
+          "games": 110
         },
         "by_season": [
           {
@@ -4281,16 +4281,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 85.6
+            "games": 14,
+            "pct": 84.2
           }
         ]
       },
       "all_play": {
-        "w": 570,
-        "l": 549,
+        "w": 576,
+        "l": 554,
         "t": 0,
-        "pct": 50.9
+        "pct": 51.0
       }
     },
     {
@@ -4310,8 +4310,8 @@
       "seasons": 5,
       "career": {
         "record": {
-          "reg_w": 52,
-          "reg_l": 44,
+          "reg_w": 53,
+          "reg_l": 45,
           "reg_t": 0,
           "playoff_w": 3,
           "playoff_l": 3,
@@ -4319,30 +4319,30 @@
           "consolation_l": 2
         },
         "win_rates": {
-          "reg_pct": 54.2,
+          "reg_pct": 54.1,
           "playoff_pct": 50.0,
-          "median_pct": 55.6
+          "median_pct": 53.6
         },
         "points": {
-          "total_pf": 8282.84,
-          "total_pa": 7693.46,
-          "avg_pf": 102.26,
-          "avg_pa": 94.98
+          "total_pf": 8364.88,
+          "total_pa": 7765.92,
+          "avg_pf": 100.78,
+          "avg_pa": 93.57
         },
         "median": {
           "wins": 15,
-          "losses": 12,
-          "pct": 55.6
+          "losses": 13,
+          "pct": 53.6
         },
         "standings": {
           "reg_season_champs": 0,
           "best_regular_finish": 2,
           "worst_regular_finish": 8,
-          "playoff_appearances": 2,
+          "playoff_appearances": 3,
           "champ_appearances": 1,
           "championships": 0,
           "sackos": 0,
-          "byes": 0
+          "byes": 1
         }
       },
       "extremes": {
@@ -4359,9 +4359,9 @@
       },
       "streaks": {
         "head_to_head": {
-          "longest_win": 5,
+          "longest_win": 6,
           "longest_loss": 4,
-          "current": 5
+          "current": 6
         },
         "combined": {
           "longest_win": 9,
@@ -4371,7 +4371,7 @@
         "median": {
           "longest_win": 4,
           "longest_loss": 5,
-          "current": -1
+          "current": -2
         }
       },
       "rivalries": {
@@ -4419,6 +4419,12 @@
             "win_pct": 57.1
           },
           {
+            "opponent": "Jared",
+            "wins": 5,
+            "losses": 4,
+            "win_pct": 55.6
+          },
+          {
             "opponent": "Ben",
             "wins": 3,
             "losses": 3,
@@ -4428,12 +4434,6 @@
             "opponent": "Joe G",
             "wins": 3,
             "losses": 3,
-            "win_pct": 50.0
-          },
-          {
-            "opponent": "Jared",
-            "wins": 4,
-            "losses": 4,
             "win_pct": 50.0
           },
           {
@@ -4524,20 +4524,20 @@
         {
           "year": 2026,
           "team_name": "The Commish",
-          "reg_record": "18-8",
+          "reg_record": "19-9",
           "reg_standing": 2,
-          "made_playoffs": false,
-          "playoff_record": null,
+          "made_playoffs": true,
+          "playoff_record": "0-0",
           "final_standing": 0,
           "champion": false,
-          "points_for": 1466.28
+          "points_for": 1548.32
         }
       ],
       "efficiency": {
-        "games_analyzed": 81,
+        "games_analyzed": 82,
         "career_pct": 90.9,
-        "points_left_on_bench": 826.7,
-        "avg_points_left": 10.21,
+        "points_left_on_bench": 842.1,
+        "avg_points_left": 10.27,
         "perfect_lineups": 11,
         "worst_game": {
           "year": 2023,
@@ -4558,17 +4558,17 @@
         },
         "optimal_record": {
           "actual": {
-            "w": 37,
+            "w": 38,
             "l": 32,
             "t": 0
           },
           "optimal": {
-            "w": 46,
+            "w": 47,
             "l": 23,
             "t": 0
           },
           "extra_wins": 9,
-          "games": 69
+          "games": 70
         },
         "by_season": [
           {
@@ -4593,16 +4593,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 94.8
+            "games": 14,
+            "pct": 94.1
           }
         ]
       },
       "all_play": {
-        "w": 388,
-        "l": 371,
+        "w": 390,
+        "l": 380,
         "t": 0,
-        "pct": 51.1
+        "pct": 50.6
       }
     },
     {
@@ -4615,7 +4615,7 @@
       "seasons": 5,
       "career": {
         "record": {
-          "reg_w": 48,
+          "reg_w": 50,
           "reg_l": 48,
           "reg_t": 0,
           "playoff_w": 2,
@@ -4624,20 +4624,20 @@
           "consolation_l": 3
         },
         "win_rates": {
-          "reg_pct": 50.0,
+          "reg_pct": 51.0,
           "playoff_pct": 33.3,
-          "median_pct": 51.9
+          "median_pct": 53.6
         },
         "points": {
-          "total_pf": 7802.68,
-          "total_pa": 7747.6,
-          "avg_pf": 96.33,
-          "avg_pa": 95.65
+          "total_pf": 7931.52,
+          "total_pa": 7836.76,
+          "avg_pf": 96.73,
+          "avg_pa": 95.57
         },
         "median": {
-          "wins": 14,
+          "wins": 15,
           "losses": 13,
-          "pct": 51.9
+          "pct": 53.6
         },
         "standings": {
           "reg_season_champs": 0,
@@ -4666,17 +4666,17 @@
         "head_to_head": {
           "longest_win": 5,
           "longest_loss": 4,
-          "current": 1
+          "current": 2
         },
         "combined": {
           "longest_win": 5,
           "longest_loss": 9,
-          "current": 2
+          "current": 4
         },
         "median": {
           "longest_win": 3,
           "longest_loss": 5,
-          "current": 1
+          "current": 2
         }
       },
       "rivalries": {
@@ -4724,16 +4724,16 @@
             "win_pct": 44.4
           },
           {
+            "opponent": "Collin",
+            "wins": 4,
+            "losses": 5,
+            "win_pct": 44.4
+          },
+          {
             "opponent": "Ben",
             "wins": 3,
             "losses": 4,
             "win_pct": 42.9
-          },
-          {
-            "opponent": "Collin",
-            "wins": 3,
-            "losses": 5,
-            "win_pct": 37.5
           },
           {
             "opponent": "Kris",
@@ -4829,20 +4829,20 @@
         {
           "year": 2026,
           "team_name": "Scary  Terry ",
-          "reg_record": "12-14",
+          "reg_record": "14-14",
           "reg_standing": 6,
           "made_playoffs": false,
           "playoff_record": null,
           "final_standing": 0,
           "champion": false,
-          "points_for": 1228.44
+          "points_for": 1357.28
         }
       ],
       "efficiency": {
-        "games_analyzed": 81,
+        "games_analyzed": 82,
         "career_pct": 88.9,
-        "points_left_on_bench": 973.52,
-        "avg_points_left": 12.02,
+        "points_left_on_bench": 992.62,
+        "avg_points_left": 12.11,
         "perfect_lineups": 6,
         "worst_game": {
           "year": 2024,
@@ -4863,17 +4863,17 @@
         },
         "optimal_record": {
           "actual": {
-            "w": 34,
+            "w": 35,
             "l": 35,
             "t": 0
           },
           "optimal": {
-            "w": 45,
+            "w": 46,
             "l": 24,
             "t": 0
           },
           "extra_wins": 11,
-          "games": 69
+          "games": 70
         },
         "by_season": [
           {
@@ -4898,16 +4898,16 @@
           },
           {
             "year": 2026,
-            "games": 13,
-            "pct": 91.0
+            "games": 14,
+            "pct": 90.6
           }
         ]
       },
       "all_play": {
-        "w": 360,
+        "w": 371,
         "l": 399,
         "t": 0,
-        "pct": 47.4
+        "pct": 48.2
       }
     },
     {
