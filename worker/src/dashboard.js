@@ -361,12 +361,13 @@ function scoresByTeam(schedule) {
  * from the schedule: one head-to-head result per week plus one result against
  * the weekly median (top half of that week's scores wins). Used so the
  * dashboard can add the current week on top without double counting once ESPN
- * folds a finished week into its own totals. */
-function priorStandings(schedule, currentWeek) {
+ * folds a finished week into its own totals. Playoff weeks (after
+ * `regularWeeks`) never count: no median game, and not regular-season games. */
+function priorStandings(schedule, currentWeek, regularWeeks) {
   const byWeek = new Map();
   for (const m of schedule) {
     const week = m.matchupPeriodId;
-    if (!week || week >= currentWeek) continue;
+    if (!week || week >= currentWeek || (regularWeeks && week > regularWeeks)) continue;
     const home = m.home || {};
     const away = m.away || {};
     if (typeof home.totalPoints !== "number") continue;
@@ -565,12 +566,13 @@ export async function buildDashboard(env, previous = null, opts = {}) {
   });
   const teamsById = new Map(teamsRaw.map((t) => [t.teamId, t]));
   const schedule = league.schedule || [];
-  const priorByTeam = priorStandings(schedule, currentWeek);
+  const regularPeriods = league.settings?.scheduleSettings?.matchupPeriodCount || 0;
+  const priorByTeam = priorStandings(schedule, currentWeek, regularPeriods);
   if (archived) {
     // ESPN's records, streaks and odds are today's; a past week shows the
     // record it ended with, and is ordered by the one it started with (what
     // the standings' Through mode lists).
-    const after = priorStandings(schedule, currentWeek + 1);
+    const after = priorStandings(schedule, currentWeek + 1, regularPeriods);
     const before = (id) => priorByTeam.get(id) || { w: 0, pf: 0 };
     const end = (id) => after.get(id) || { w: 0, l: 0, t: 0, pf: 0 };
     for (const t of teamsRaw) {
@@ -584,7 +586,6 @@ export async function buildDashboard(env, previous = null, opts = {}) {
   }
   const weekScores = scoresByTeam(schedule);
   const managerNames = buildManagerNames(teamsRaw);
-  const regularPeriods = league.settings?.scheduleSettings?.matchupPeriodCount || 0;
   const aheadByTeam = opponentsAhead(schedule, matchupPeriod, regularPeriods);
   const slotCounts = league.settings?.rosterSettings?.lineupSlotCounts || {};
   // For each playoff game's own name (bracketLabel): the season's last

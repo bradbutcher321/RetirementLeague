@@ -2831,7 +2831,8 @@
     const byPA = [...teams].sort((a, b) => (b.pointsAgainst || 0) - (a.pointsAgainst || 0));
     const byDiff = [...teams].sort((a, b) =>
       ((b.pointsFor || 0) - (b.pointsAgainst || 0)) - ((a.pointsFor || 0) - (a.pointsAgainst || 0)));
-    const byOdds = teams.filter(t => typeof t.playoffPct === 'number').sort((a, b) => (b.playoffPct || 0) - (a.playoffPct || 0));
+    // Once every team is settled (the playoffs), there are no odds to compare.
+    const byOdds = teams.every(t => t.clinch) ? [] : teams.filter(t => typeof t.playoffPct === 'number').sort((a, b) => (b.playoffPct || 0) - (a.playoffPct || 0));
 
     add(byPF[0], `${who(byPF[0])} leads the league with ${hi(fmtScore(byPF[0] && byPF[0].pointsFor))} points for this year.`);
     add(byPF.length > 1, `${who(byPF[byPF.length - 1])} has the league's fewest points for this year, just ${hi(fmtScore(byPF[byPF.length - 1] && byPF[byPF.length - 1].pointsFor))}.`);

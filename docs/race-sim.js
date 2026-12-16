@@ -182,6 +182,27 @@ const RaceSim = (() => {
     return out;
   }
   const MARKS = { z: 'Clinched a bye', x: 'Clinched a playoff spot', e: 'Out of the playoffs' };
+
+  // The regular season is over: nothing is left to simulate, and points
+  // settle every tie, so each team is in or out by its final seed. A playoff
+  // week takes the Worker's order (ESPN's playoff seeds); the last regular
+  // week, every game over, its records then points. Null while games are left.
+  function settled(d) {
+    if (!d || d.archived || !d.teams || !d.regularSeasonWeeks || !d.playoffTeamCount) return null;
+    const spots = d.playoffTeamCount, byes = spots >= 6 ? 2 : 0;
+    let order = null;
+    if (d.playoffWeek || d.week > d.regularSeasonWeeks) order = d.teams.filter(t => t.manager).map(t => t.manager);
+    else {
+      const inp = inputs(d);
+      if (inp && !inp.sched.length) order = inp.teams.slice().sort((a, b) => (inp.base[b].w - inp.base[a].w) || (inp.base[b].pf - inp.base[a].pf));
+    }
+    if (!order || order.length <= spots) return null;
+    const N = order.length;
+    return Object.fromEntries(order.map((m, i) => [m, {
+      playoffPct: i < spots ? 100 : 0, byePct: i < byes ? 100 : 0, sackoPct: i >= N - 2 ? 100 : 0,
+      clinch: i < byes ? 'z' : i < spots ? 'x' : 'e',
+    }]));
+  }
   // Odds as text: whole percents, but never 100% or 0% (see clinch).
   function pct(v) {
     if (v == null || isNaN(v)) return '—';
@@ -191,6 +212,11 @@ const RaceSim = (() => {
   // Overwrites the Worker's ESPN playoffPct with the site's number. The
   // result is kept for the same inputs, so moving between pages is instant.
   function apply(d) {
+    const fin = settled(d);
+    if (fin) {
+      d.teams.forEach(t => { if (fin[t.manager]) Object.assign(t, fin[t.manager]); });
+      return d;
+    }
     const inp = inputs(d);
     if (!inp || !inp.sched.length) return d;
     const marks = clinch(d);

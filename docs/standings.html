@@ -264,9 +264,9 @@
   </div>
 
 <script src="nav.js?v=7d37e514"></script>
-<script src="page-common.js?v=35de6e21"></script>
+<script src="page-common.js?v=4674c415"></script>
 <script src="league-common.js?v=bc5ee91a"></script>
-<script src="race-sim.js?v=3786b0d6"></script>
+<script src="race-sim.js?v=7237b89e"></script>
 <script src="race-ui.js?v=40fba1d1"></script>
 <script src="rivals.js?v=1dee086e"></script>
 <script>
@@ -431,7 +431,7 @@
       RaceSim.apply(d);
       LIVE = { week: d.week, raw: d, ahead: new Map((d.teams || []).filter(t => t.manager).map(t => [t.manager, t.ahead || []])) };
       // The table now comes from the Worker (audit V #11): say what it counts.
-      if (bandOn()) setPageStatus(`Through Week ${liveFinal() ? d.week : d.week - 1}`);
+      if (bandOn()) setPageStatus(`Through Week ${playoffsOn() ? d.regularSeasonWeeks : liveFinal() ? d.week : d.week - 1}`);
       render();
     }).catch(err => console.error('Schedule left:', err));
   }
@@ -456,12 +456,17 @@
   let sMode = 'through';
   try { if (localStorage.getItem('standingsViewMode') === 'proj') sMode = 'proj'; } catch (e) {}
 
-  // The switch needs a season in progress, a finished week behind it, and
-  // the Worker's table in hand; in a playoff week or on a past week's
-  // archive the regular-season table stands as it is.
+  // The Worker's table needs a season in progress, a finished week behind
+  // it, and the Worker's numbers in hand; not a past week's archive.
   function bandOn() {
     const d = LIVE && LIVE.raw;
-    return !!d && d.week > 1 && !d.playoffWeek && !d.archived && (d.teams || []).length > 0 && d.teams.every(t => t.prior);
+    return !!d && d.week > 1 && !d.archived && (d.teams || []).length > 0 && d.teams.every(t => t.prior);
+  }
+  // A playoff week: the regular-season table stands as it ended, with no
+  // switch -- a playoff game is no regular-season win, and has no median.
+  function playoffsOn() {
+    const d = LIVE && LIVE.raw;
+    return !!d && (!!d.playoffWeek || (d.regularSeasonWeeks > 0 && d.week > d.regularSeasonWeeks));
   }
 
   // Every manager's rank after the games before `wk` (wins, then PF).
@@ -510,8 +515,10 @@
     const skip = mode === 'through' ? 0 : 1;
     const sos = ord.map(r => scheduleLeft(r.ahead.slice(skip), n => rec.get(n)));
     // Move: through compares with the week before; projected, with Through.
-    const prev = mode === 'through' ? ranksBefore(year, d.week - 1) : new Map(teams.map((t, i) => [t.manager, i + 1]));
-    const moveWk = mode === 'through' ? d.week - 2 : d.week - 1;
+    // In the playoffs, "this week" is the one after the last regular week.
+    const wk = Math.min(d.week, (d.regularSeasonWeeks || d.week) + 1);
+    const prev = mode === 'through' ? ranksBefore(year, wk - 1) : new Map(teams.map((t, i) => [t.manager, i + 1]));
+    const moveWk = mode === 'through' ? wk - 2 : wk - 1;
     ord.forEach((r, i) => {
       r.rank = i + 1; r.pct = r.w + r.l ? r.w / (r.w + r.l) : null; r.inSpot = spots > 0 && r.rank <= spots;
       r.move = prev && prev.has(r.player) ? prev.get(r.player) - r.rank : null; r.moveWk = moveWk;
@@ -525,7 +532,7 @@
     return !!d && !!d.medianStatusKnown && teams.some(t => (t.current || 0) > 0) && teams.every(t => !(t.remaining || 0) && !(t.inPlay || 0));
   }
   function bandHtml(d) {
-    if (liveFinal()) return '';
+    if (liveFinal() || playoffsOn()) return '';
     const w = d.week;
     return `<div class="sf-band" id="sf-band"><div class="sup-seg">${[['through', `Through Week ${w - 1}`], ['proj', `Week ${w} projected`]]
       .map(([k, l]) => `<button type="button" data-sm="${k}" class="${k === sMode ? 'on' : ''}">${l}</button>`).join('')}</div></div>`;
@@ -743,7 +750,7 @@
     const useBand = live && bandOn();
     bumpExt = null;
     if (useBand) {
-      const mode = liveFinal() ? 'proj' : sMode;
+      const mode = playoffsOn() ? 'through' : liveFinal() ? 'proj' : sMode;
       const lv = liveRows(year, mode);
       rows = lv.rows; race = lv.race; sos = lv.sos; hard = lv.hard; spots = lv.spots; prevRank = null;
       if (mode === 'proj') bumpExt = new Map(rows.map(r => [r.player, r.rank]));

@@ -281,20 +281,27 @@ const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)'
 //   clinched -- fewer than `spots` other teams can still reach its wins
 //   out      -- `spots` teams already have more wins than it can reach
 //   gb       -- wins behind the last playoff spot (rows below the line only)
-// Ties in wins go to total points, which nobody can promise, so a tie
-// counts against the team both ways: only a certainty earns a tag. Teams
+// Ties in wins go to total points, which nobody can promise while games
+// are left, so a tie counts against the team both ways: only a certainty
+// earns a tag. Once both teams are done, their points are final and the
+// order of `rows` settles the tie (TJ over Jeff at 14-14, 2026). Teams
 // playing each other are ignored too, which can only delay a tag, never
 // award a wrong one. Null when the season length isn't known.
 function playoffRace(rows, spots, totalGames) {
   if (!spots || !totalGames || rows.length <= spots) return null;
   const score = r => r.w + (r.t || 0) / 2;
-  const best = r => score(r) + Math.max(0, totalGames - r.w - r.l - (r.t || 0));
+  const left = r => Math.max(0, totalGames - r.w - r.l - (r.t || 0));
+  const best = r => score(r) + left(r);
+  // o finishes level with r on wins, and both are done: listed higher wins it.
+  const doneTie = (o, r) => !left(o) && !left(r) && score(o) === score(r);
   const line = score(rows[spots - 1]);
   return rows.map((r, i) => {
     const others = rows.filter(o => o !== r);
+    const canPass = o => best(o) > score(r) || (best(o) === score(r) && !(doneTie(o, r) && rows.indexOf(o) > i));
+    const sureAbove = o => score(o) > best(r) || (doneTie(o, r) && rows.indexOf(o) < i);
     return {
-      clinched: others.filter(o => best(o) >= score(r)).length < spots,
-      out: others.filter(o => score(o) > best(r)).length >= spots,
+      clinched: others.filter(canPass).length < spots,
+      out: others.filter(sureAbove).length >= spots,
       gb: i >= spots ? Math.max(0, line - score(r)) : 0,
     };
   });
