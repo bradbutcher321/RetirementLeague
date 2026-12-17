@@ -270,9 +270,9 @@
     <footer id="site-footer" data-source="Lines from Hard Rock Bet · Games from ESPN"></footer>
   </div>
 
-<script src="nav.js?v=7d37e514"></script>
+<script src="nav.js?v=5bb9b88e"></script>
 <script src="page-common.js?v=4674c415"></script>
-<script src="parlay-note.js?v=ab0b0dfc"></script>
+<script src="parlay-note.js?v=00b5ec8b"></script>
 <script>
   const WORKER_URL = 'https://retirement-league-refresh-proxy.bradbutcher321.workers.dev';
   const ESPN = 'https://site.web.api.espn.com/apis/site/v2/sports';
@@ -283,9 +283,12 @@
   // Player bets, only where Florida's Hard Rock Bet takes them (none for
   // college football or college basketball).
   const PROPS = {
-    NFL: ['Anytime TD', 'Receiving Yards', 'Receptions', 'Passing Yards', 'Passing TD'],
+    NFL: ['Anytime TD', 'Receiving Yards', 'Total Yards', 'Receptions', 'Passing Yards', 'Passing TD'],
     NBA: ['Player Points'], MLB: ['Home Runs'],
   };
+  // "Total Yards" is the sheet's name for rushing + receiving yards; the
+  // buttons use Hard Rock's.
+  const PROP_LABEL = { 'Total Yards': 'Rush + Rec Yards' };
   const ROSTER = { NFL: 'football/nfl', NCAAF: 'football/college-football', NBA: 'basketball/nba', NCAAM: 'basketball/mens-college-basketball', MLB: 'baseball/mlb' };
   const FOOTBALL_POS = ['WR', 'RB', 'TE', 'QB', 'FB'];
 
@@ -326,11 +329,14 @@
     if (['Anytime TD', 'Coin Toss'].includes(l.bet_type)) return `${l.bet_type}: ${l.player_prop}`;
     return `${l.bet_type}: ${l.side} ${l.line} ${l.player_prop}`;
   }
+  // pickText with the button's name for the bet ("Rush + Rec Yards"), for
+  // what the page shows; pickText itself stays the sheet's wording.
+  const shownText = l => { const t = pickText(l), lab = PROP_LABEL[l.bet_type]; return lab && t.startsWith(l.bet_type + ':') ? lab + t.slice(l.bet_type.length) : t; };
   const NO_BET = 'No Bet';
   function betHtml(l){
     if (l.bet_type === 'Other') return esc(l.player_prop);
     if (l.bet_type === NO_BET) return '<b>No bet</b>';
-    const t = pickText(l), i = t.indexOf(':');
+    const t = shownText(l), i = t.indexOf(':');
     return `<b>${esc(t.slice(0, i))}</b> ·${esc(t.slice(i + 1))}`;
   }
   const FAMILY = { 'Money Line': 'ml', Spread: 'spread', 'Alt Spread': 'spread', 'Total Points': 'total', 'Total Goals': 'total', 'Total Rounds': 'total' };
@@ -391,9 +397,9 @@
     const bad = saveMsg ? `<div class="msg bad">${esc(saveMsg)}</div>` : '';
     if (d.typed) return { d, ok: d.odds != null, html: bad + `<div class="msg">${d.odds == null ? 'Add the odds. ' : ''}Everyone sees it as you typed it. A commissioner checks it later.</div>` };
     const stop = blocker(d);
-    if (stop) return { d, ok: false, html: `<div class="msg bad">${esc(stop[0].player)} ${stop[1] === 'same' ? 'already has this leg' : 'has the other side of this'}: ${esc(pickText(stop[0]))}. Pick something else.</div>` };
+    if (stop) return { d, ok: false, html: `<div class="msg bad">${esc(stop[0].player)} ${stop[1] === 'same' ? 'already has this leg' : 'has the other side of this'}: ${esc(shownText(stop[0]))}. Pick something else.</div>` };
     const also = others().filter(o => clash(d, o) === 'also');
-    const alsoHtml = also.length ? `<div class="msg">Also on this game: ${also.map(o => `<b>${esc(o.player)}</b> · ${esc(pickText(o))}`).join('; ')}</div>` : '';
+    const alsoHtml = also.length ? `<div class="msg">Also on this game: ${also.map(o => `<b>${esc(o.player)}</b> · ${esc(shownText(o))}`).join('; ')}</div>` : '';
     const miss = needsLine() && !/^[+-]?\d+(\.\d+)?$/.test(d.line) ? 'Add the line.' : d.odds == null || Math.abs(d.odds) < 100 ? 'Add the odds, like -110 or +150.' : '';
     return { d, ok: !miss, html: bad + alsoHtml + (miss ? `<div class="msg">${miss}</div>` : '') };
   }
@@ -404,7 +410,7 @@
     const propLine = isProp(st.bet) && !(st.bet === 'Anytime TD' && st.odds !== '');
     const multiTd = st.bet === 'Anytime TD' && st.tds > 1;
     return `<div class="slip">
-      <div class="slip-text" id="slip-text">${esc(pickText(v.d))}</div>
+      <div class="slip-text" id="slip-text">${esc(shownText(v.d))}</div>
       <div class="slip-sub"><span class="sport">${esc(g.sport)}</span> · ${esc(kick(g.t))}${isProp(st.bet) ? ` · ${esc(g.a)} @ ${esc(g.h)}` : ''} · ${multiTd ? 'type the odds from your book (Hard Rock prices 1+ only)' : propLine ? 'type the line and odds from your book' : src}</div>
       <div class="two">
         ${needsLine() ? `<label class="field"><span>Line</span><input class="in" id="f-line" data-f="line" inputmode="numbers-and-punctuation" autocomplete="off" value="${esc(st.line)}" placeholder="${st.bet === 'Spread' ? '-3.5' : '75.5'}"></label>` : ''}
@@ -416,7 +422,7 @@
   }
   function refreshSlip(){
     const v = verdict(), t = document.getElementById('slip-text'), m = document.getElementById('slip-msg'), b = document.getElementById('save');
-    if (t && v.d && !v.d.typed) t.textContent = pickText(v.d);
+    if (t && v.d && !v.d.typed) t.textContent = shownText(v.d);
     if (m) m.innerHTML = v.html;
     if (b) b.disabled = !v.ok || saving;
     if (typeof drawPickbar === 'function') drawPickbar();
@@ -719,7 +725,7 @@
     </div>`;
   }
   function propPanel(g, props){
-    let h = `<div class="more"><div class="picks">${props.map(b => `<button type="button" class="pick${st.bet === b ? ' on' : ''}" data-prop="${b}">${b}</button>`).join('')}</div>`;
+    let h = `<div class="more"><div class="picks">${props.map(b => `<button type="button" class="pick${st.bet === b ? ' on' : ''}" data-prop="${b}">${PROP_LABEL[b] || b}</button>`).join('')}</div>`;
     if (!isProp(st.bet || '')) return h + '</div>';
     if (!st.bet) return h + '</div>';
     const ids = [g.aid, g.hid];
@@ -730,7 +736,7 @@
     const col = (team, id) => {
       const list = rosters[id];
       if (!Array.isArray(list)) return `<div class="pcol"><span>${esc(team)}</span><p class="empty">Loading…</p></div>`;
-      const order = st.bet.startsWith('Passing') ? ['QB', 'RB', 'WR', 'TE', 'FB'] : FOOTBALL_POS;
+      const order = st.bet.startsWith('Passing') ? ['QB', 'RB', 'WR', 'TE', 'FB'] : st.bet === 'Total Yards' ? ['RB', 'WR', 'TE', 'QB', 'FB'] : FOOTBALL_POS;
       // Touchdown scorers by Hard Rock's price, likeliest first, the way a
       // sportsbook lists them; anyone without a price after, by position.
       const price = n => prices[fold(n)] ?? 1e9;
@@ -759,7 +765,7 @@
 
   // What a taken leg is about, short: the game for a game bet, the player
   // for a prop, the text for a typed one.
-  const takenWhat = l => l.bet_type === 'Other' ? l.player_prop : isProp(l.bet_type) ? `${l.player_prop}, ${l.bet_type}` : `${l.team}–${l.opponent}`;
+  const takenWhat = l => l.bet_type === 'Other' ? l.player_prop : isProp(l.bet_type) ? `${l.player_prop}, ${PROP_LABEL[l.bet_type] || l.bet_type}` : `${l.team}–${l.opponent}`;
   // ---------- After a save: notifications (audit VIII #16) ----------
   // Most managers come here once a week and have no notifications on, so
   // right after their leg is saved is when to offer them: the leg's result,
@@ -845,7 +851,7 @@
   function drawPickbar(){
     const v = board && board.canEnter && me() && (editing || !mine()) && !st.typed ? verdict() : null;
     if (!v || !v.d || v.d.typed || slipSeen || !document.getElementById('savebar').hidden){ pickbarEl.hidden = true; return; }
-    pickbarEl.innerHTML = `<button type="button" class="pb-text" data-pb="go">${esc(pickText(v.d))}<small>${v.ok ? `${esc(fmtOdds(v.d.odds))} · tap to see it` : 'Not finished · tap to finish it'}</small></button>
+    pickbarEl.innerHTML = `<button type="button" class="pb-text" data-pb="go">${esc(shownText(v.d))}<small>${v.ok ? `${esc(fmtOdds(v.d.odds))} · tap to see it` : 'Not finished · tap to finish it'}</small></button>
       <button type="button" class="gold-btn solid" data-pb="save"${v.ok && !saving ? '' : ' disabled'}>${saving ? 'Saving…' : 'Save'}</button>`;
     pickbarEl.hidden = false;
   }

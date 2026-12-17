@@ -128,6 +128,7 @@
 
     autoHide(mount.querySelector('.nav-bar'));
     tabbarShrink(mount.querySelector('.tabbar'));
+    tabbarAfterKeyboard(mount.querySelector('.tabbar'));
     wireYou(mount.querySelector('#nav-me'));
     wireYouTab(mount.querySelector('#tb-you'));
     backButton(file);
@@ -421,6 +422,39 @@
       lastY = y;
     };
     window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  }
+
+  // iOS 26 (Home Screen app above all): once the keyboard closes, the fixed
+  // tab bar can stay up where the keyboard's top edge was, floating mid-page,
+  // until the page next scrolls. So when the keyboard goes away, scroll a
+  // pixel and back and repaint the bar, which sets it down at the bottom.
+  function tabbarAfterKeyboard(bar) {
+    const vv = window.visualViewport;
+    if (!bar || !vv || !matchMedia('(pointer: coarse)').matches) return;
+    let tall = vv.height, open = false, timer = 0;
+    const settle = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const x = window.scrollX, y = window.scrollY;
+        window.scrollTo(x, y > 0 ? y - 1 : y + 1);
+        requestAnimationFrame(() => window.scrollTo(x, y));
+        bar.style.transform = 'translateZ(0)';
+        requestAnimationFrame(() => requestAnimationFrame(() => { bar.style.transform = ''; }));
+      }, 120);
+    };
+    vv.addEventListener('resize', () => {
+      // The tallest the viewport has been is its height with no keyboard;
+      // turning the phone resets it.
+      tall = Math.max(tall, vv.height);
+      const now = vv.height < tall - 120;
+      if (open && !now) settle();
+      open = now;
+    });
+    window.addEventListener('orientationchange', () => { tall = 0; });
+    // Some closes (Done, tapping off the box) report no resize until late.
+    document.addEventListener('focusout', e => {
+      if (e.target.matches?.('input, textarea, select, [contenteditable]')) setTimeout(settle, 350);
+    });
   }
 
   // ---------- Search (site audit III #10) ----------
