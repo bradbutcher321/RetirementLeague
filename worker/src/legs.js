@@ -23,8 +23,15 @@
  * POST /legs  { leg } | { remove: true }   Authorization: Bearer <key>
  * GET  /legs/games?sport=   -> { events } Hard Rock's lines for the window
  *                              (Thu-Mon); the page matches them to ESPN's
- *                              schedule, which it reads itself
- * GET  /legs/props?sport=&event= -> { odds: {player: price} } for Anytime TD
+ *                              schedule, which it reads itself. It asks only
+ *                              once a game of that sport is opened; with
+ *                              &cached=1 (the list) it gets the last copy,
+ *                              never a new one
+ * GET  /legs/props?sport=&game=&bet= -> one player bet for one ESPN game:
+ *                              { odds: {player: price} } for Anytime TD,
+ *                              { lines: {player: [line, over, under]} } for
+ *                              the over/unders. Asked only when a bet type is
+ *                              tapped, 1 credit, kept 8 hours for everyone
  * POST /legs/lock { locked } -> a commissioner locks the week's legs for
  *                              everyone else once the bet is live (or unlocks
  *                              them); commissioners can still edit. Locking
@@ -41,8 +48,9 @@
  * by the page: ESPN's site API turns away requests from Cloudflare's
  * servers (see fetchNflScoreboard in espn.js), never a browser's. The free plan is 500 credits a
  * month; a sport's lines cost 3 and are kept 4 hours, a game's touchdown
- * odds cost 1 and are kept 6, and nothing is fetched once fewer than
- * ODDS_RESERVE credits are left.
+ * bets cost 1 per bet type and are kept 8, and nothing is fetched once
+ * fewer than ODDS_RESERVE credits are left. Finding a game's Odds API id
+ * (the events list) is free.
  */
 import { sessionManager } from "./auth.js";
 import { cached } from "./cache.js";
@@ -53,6 +61,7 @@ const ODDS_API = "https://api.the-odds-api.com/v4/sports";
 const BOOKS = ["hardrockbet_fl", "hardrockbet"];
 const ODDS_RESERVE = 30;
 const ODDS_LEFT_KEY = "legs:odds-left";
+const ODDS_RECHECK_KEY = "legs:odds-recheck";
 // Who may enter any manager's leg, not just their own, and save a whole week:
 // isCommissioner() in roles.js (Brad and Jon, plus whoever they add).
 
@@ -373,10 +382,9 @@ export async function mirrorSavedWeek(env, picks) {
 }
 
 // ---------- Hard Rock lines ----------
-/** One Odds API call, unless the month's credits are nearly gone. */
-async function oddsApi(env, url) {
-  const left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
-  if (left != null && Number(left) < ODDS_RESERVE) throw new Error("odds_budget");
+/** One Odds API call that costs nothing (the sports and events lists),
+ * noting the credits left from its answer. */
+async function oddsApiFree(env, url) {
   const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}apiKey=${env.ODDS_API_KEY}`);
   const remaining = res.headers.get("x-requests-remaining");
   // Kept a week at most: the plan resets monthly, and a stale low count
@@ -384,6 +392,19 @@ async function oddsApi(env, url) {
   if (remaining != null) await env.COOLDOWN_KV.put(ODDS_LEFT_KEY, remaining, { expirationTtl: 7 * 24 * 3600 });
   if (!res.ok) throw new Error(`Odds API ${res.status}`);
   return res.json();
+}
+/** One Odds API call, unless the month's credits are nearly gone. When they
+ * look gone, a free call at most once an hour checks whether the month has
+ * reset. */
+async function oddsApi(env, url) {
+  let left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
+  if (left != null && Number(left) < ODDS_RESERVE && !(await env.COOLDOWN_KV.get(ODDS_RECHECK_KEY))) {
+    await env.COOLDOWN_KV.put(ODDS_RECHECK_KEY, "1", { expirationTtl: 3600 });
+    await oddsApiFree(env, ODDS_API).catch(() => null);
+    left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
+  }
+  if (left != null && Number(left) < ODDS_RESERVE) throw new Error("odds_budget");
+  return oddsApiFree(env, url);
 }
 
 const oddsWindow = (win) => {
@@ -394,9 +415,10 @@ const oddsWindow = (win) => {
 
 /** Hard Rock's lines for a sport's window: [{id, at, home, away, markets}],
  * Florida's book where it has the game, Hard Rock's main book otherwise. */
+const LINES_AGE = 8 * 3600;
 function hardRock(env, sport, win) {
   if (!env.ODDS_API_KEY || !ODDS_KEYS[sport]) return Promise.resolve([]);
-  return cached(env, linesKey(sport, win), 4 * 3600, () => fetchLines(env, sport, win))
+  return cached(env, linesKey(sport, win), LINES_AGE, () => fetchLines(env, sport, win))
     .catch((err) => { console.error("Hard Rock lines:", String(err)); return []; });
 }
 const linesKey = (sport, win) => `legs:hr:${sport}:${win.days[0]}`;
@@ -416,28 +438,81 @@ async function freshLines(env, sport, win) {
   return events;
 }
 
-async function getGames(request, env) {
-  const sport = new URL(request.url).searchParams.get("sport");
-  if (!ODDS_KEYS[sport] && sport !== "Futbol") return { status: 400, body: { error: "bad_sport" } };
-  return { status: 200, body: { sport, events: await hardRock(env, sport, legWindow()) } };
+/** The last copy of a sport's lines if it's young enough, never a new one. */
+async function cachedLines(env, sport, win) {
+  try {
+    const row = await env.DB.prepare("SELECT fetched_at, data FROM cache WHERE k = ?1").bind(linesKey(sport, win)).first();
+    return row && Date.now() / 1000 - row.fetched_at < LINES_AGE ? JSON.parse(row.data) : [];
+  } catch { return []; }
 }
 
-/** Hard Rock's Anytime TD prices for one game: {player: price}. Only for an
- * event in the window's lines, so a made-up id can't spend credits. */
+async function getGames(request, env) {
+  const url = new URL(request.url), sport = url.searchParams.get("sport");
+  if (!ODDS_KEYS[sport] && sport !== "Futbol") return { status: 400, body: { error: "bad_sport" } };
+  const win = legWindow();
+  const events = url.searchParams.has("cached") ? (ODDS_KEYS[sport] ? await cachedLines(env, sport, win) : []) : await hardRock(env, sport, win);
+  return { status: 200, body: { sport, events } };
+}
+
+/** Hard Rock's games in the window, ids and teams only: free. */
+function hrEvents(env, sport, win) {
+  return cached(env, `legs:ev:${sport}:${win.days[0]}`, 3 * 3600, async () =>
+    (await oddsApiFree(env, `${ODDS_API}/${ODDS_KEYS[sport]}/events?${oddsWindow(win)}`))
+      .map((e) => ({ id: e.id, at: Date.parse(e.commence_time), home: e.home_team, away: e.away_team })));
+}
+
+/** One market's prices from a book's answer: Yes prices by player for a
+ * yes/no bet; for an over/under, the player's main line, the one whose two
+ * sides are priced closest together, as [line, over, under]. */
+function propPrices(market) {
+  const odds = {}, by = {};
+  for (const o of market?.outcomes || []) {
+    if (!o.description) continue;
+    if (o.name === "Yes") odds[o.description] = o.price;
+    else if ((o.name === "Over" || o.name === "Under") && o.point != null) {
+      const p = (by[o.description] ||= {}), k = String(o.point);
+      (p[k] ||= { line: o.point })[o.name] = o.price;
+    }
+  }
+  const dec = (a) => (a > 0 ? a / 100 + 1 : 100 / -a + 1);
+  const lines = {};
+  for (const [name, points] of Object.entries(by)) {
+    const both = Object.values(points).filter((x) => x.Over != null && x.Under != null);
+    const pick = both.sort((a, b) => Math.abs(dec(a.Over) - dec(a.Under)) - Math.abs(dec(b.Over) - dec(b.Under)))[0];
+    if (pick) lines[name] = [pick.line, pick.Over, pick.Under];
+  }
+  return { odds, lines };
+}
+
+/** Hard Rock's prices for one player bet in one game (an ESPN game id),
+ * asked only when someone taps that bet type. Only for a game Hard Rock
+ * lists in the window, so a made-up id can't spend credits. */
 async function getProps(request, env) {
   const url = new URL(request.url);
-  const sport = url.searchParams.get("sport"), id = url.searchParams.get("event");
-  if (!ODDS_KEYS[sport] || !id) return { status: 400, body: { error: "bad_game" } };
-  const e = (await hardRock(env, sport, legWindow())).find((x) => x.id === id);
-  if (!e) return { status: 200, body: { odds: {} } };
-  const odds = await cached(env, `legs:td:${e.id}`, 6 * 3600, async () => {
-    const data = await oddsApi(env, `${ODDS_API}/${ODDS_KEYS[sport]}/events/${e.id}/odds?bookmakers=${BOOKS.join(",")}&markets=player_anytime_td&oddsFormat=american`);
-    const book = BOOKS.map((k) => (data.bookmakers || []).find((b) => b.key === k)).find(Boolean);
-    const out = {};
-    for (const o of book?.markets?.[0]?.outcomes || []) if (o.name === "Yes" && o.description) out[o.description] = o.price;
-    return out;
-  }).catch(() => ({}));
-  return { status: 200, body: { odds } };
+  const sport = url.searchParams.get("sport"), gameId = url.searchParams.get("game"), evId = url.searchParams.get("event");
+  const bet = url.searchParams.get("bet") || "Anytime TD";
+  const market = !GAME_BETS.includes(bet) && LOCK_MARKETS[bet] ? LOCK_MARKETS[bet][0] : null;
+  if (!ODDS_KEYS[sport] || !market || (!gameId && !evId)) return { status: 400, body: { error: "bad_game" } };
+  const none = { status: 200, body: { odds: {}, lines: {} } };
+  if (!env.ODDS_API_KEY) return none;
+  const win = legWindow();
+  const events = await hrEvents(env, sport, win).catch(() => []);
+  let e = evId ? events.find((x) => x.id === evId) : null;
+  if (!e && gameId) {
+    const game = await cached(env, `legs:espn:${sport}:${gameId}`, 24 * 3600, async () => {
+      const g = await espnGame(sport, gameId);
+      if (!g) throw new Error("espn");
+      return g;
+    }).catch(() => null);
+    if (game) e = findEvent(events, {}, game);
+  }
+  if (!e) return none;
+  const got = await cached(env, `legs:prop:${e.id}:${market}`, 8 * 3600, async () => {
+    const data = await oddsApi(env, `${ODDS_API}/${ODDS_KEYS[sport]}/events/${e.id}/odds?bookmakers=${BOOKS.join(",")}&markets=${market}&oddsFormat=american`);
+    const m = BOOKS.map((k) => (data.bookmakers || []).find((b) => b.key === k)?.markets?.find((x) => x.key === market)).find(Boolean);
+    return propPrices(m);
+  }).catch(() => null);
+  return got ? { status: 200, body: got } : none;
 }
 
 // ---------- Hard Rock's odds at lock ----------
