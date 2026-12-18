@@ -129,6 +129,7 @@
     autoHide(mount.querySelector('.nav-bar'));
     tabbarShrink(mount.querySelector('.tabbar'));
     tabbarAfterKeyboard(mount.querySelector('.tabbar'));
+    tabbarTapWhileScrolling(mount.querySelector('.tabbar'));
     wireYou(mount.querySelector('#nav-me'));
     wireYouTab(mount.querySelector('#tb-you'));
     backButton(file);
@@ -422,6 +423,39 @@
       lastY = y;
     };
     window.addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  }
+
+  // iOS spends a tap during a page's coasting scroll on stopping the
+  // scroll, and the tab or button under the finger never hears a click, so
+  // a tab took two taps while the page was still moving. The bar doesn't
+  // scroll, so a touch that starts and ends on the same tab without moving
+  // is a tap whatever the page is doing: act on it at touchend. A real
+  // click that follows (when iOS does send one) is dropped, so nothing
+  // opens twice.
+  function tabbarTapWhileScrolling(bar) {
+    if (!bar || !('ontouchstart' in window)) return;
+    let t = null, firedAt = 0;
+    bar.addEventListener('touchstart', e => {
+      const el = e.touches.length === 1 && e.target.closest('a[href], button');
+      t = el ? { el, x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() } : null;
+    }, { passive: true });
+    bar.addEventListener('touchmove', e => {
+      const p = e.touches[0];
+      if (t && Math.hypot(p.clientX - t.x, p.clientY - t.y) > 10) t = null;
+    }, { passive: true });
+    bar.addEventListener('touchcancel', () => { t = null; });
+    bar.addEventListener('touchend', e => {
+      const was = t; t = null;
+      const p = e.changedTouches[0];
+      if (!was || !p || Date.now() - was.at > 600 || Math.hypot(p.clientX - was.x, p.clientY - was.y) > 10) return;
+      if (document.elementFromPoint(p.clientX, p.clientY)?.closest('a[href], button') !== was.el) return;
+      if (e.cancelable) e.preventDefault();
+      firedAt = Date.now();
+      was.el.click();
+    });
+    bar.addEventListener('click', e => {
+      if (e.isTrusted && Date.now() - firedAt < 700) { e.preventDefault(); e.stopImmediatePropagation(); }
+    }, true);
   }
 
   // iOS 26 (Home Screen app above all): once the keyboard closes, the fixed

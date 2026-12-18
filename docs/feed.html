@@ -196,6 +196,9 @@
      cut them off. The list's one column is the panel's width. */
   .fd{ grid-template-columns: minmax(0, 1fr); }
   .fd-dg{ display: grid; gap: 6px; content-visibility: auto; contain-intrinsic-block-size: auto 1400px; }
+  /* The rest of the week, drawn a batch at a time as you near the bottom. */
+  #fd-more{ text-align: center; padding: 18px 0 6px; }
+  #fd-more:empty{ display: none; }
   /* Polish 1: each day says how many plays it has. */
   .fd-day{ display: flex; justify-content: space-between; align-items: baseline; gap: 8px; color: var(--gold); font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; padding: 10px 4px 0; }
   .fd-day .dc{ color: var(--text-dim); font-weight: 600; letter-spacing: 0.02em; text-transform: none; font-size: var(--fs-label); }
@@ -313,7 +316,7 @@
         <aside class="fd-side" id="fd-side"></aside>
         <div class="fd-main">
           <div id="fd-gpill"></div>
-          <div class="glass fd-panel"><div class="fd" id="fd-list"><span class="sr-only">Loading…</span><div class="sk fd-skel" aria-hidden="true" style="padding:0;background:none;border:0;box-shadow:none"><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:70%;height:13px"></i><i style="width:45%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:62%;height:13px"></i><i style="width:40%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:66%;height:13px"></i><i style="width:50%;height:10px"></i></div><i style="width:48px;height:18px"></i></div></div></div></div>
+          <div class="glass fd-panel"><div class="fd" id="fd-list"><span class="sr-only">Loading…</span><div class="sk fd-skel" aria-hidden="true" style="padding:0;background:none;border:0;box-shadow:none"><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:70%;height:13px"></i><i style="width:45%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:62%;height:13px"></i><i style="width:40%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:66%;height:13px"></i><i style="width:50%;height:10px"></i></div><i style="width:48px;height:18px"></i></div></div></div><div id="fd-more"></div></div>
         </div>
       </div>
     </section>
@@ -321,7 +324,7 @@
     <template id="fd-skel-tpl"><span class="sr-only">Loading…</span><div class="sk fd-skel" aria-hidden="true" style="padding:0;background:none;border:0;box-shadow:none"><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:70%;height:13px"></i><i style="width:45%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:62%;height:13px"></i><i style="width:40%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:66%;height:13px"></i><i style="width:50%;height:10px"></i></div><i style="width:48px;height:18px"></i></div></div></template>
     <footer id="site-footer" hidden></footer>
   </div>
-<script src="nav.js?v=ac3ec0b8"></script>
+<script src="nav.js?v=b473e35a"></script>
 <script src="page-common.js?v=dc77d7c7"></script>
 <script>
   // The Worker saves a row each time a starter's points move
@@ -561,6 +564,14 @@
   // some other way (a play overturned) is redrawn alone. A new week, filter,
   // view or scope draws the list from scratch, as before.
   let listState = null;
+  // A full week is a thousand rows or more, which froze a phone for
+  // seconds while it drew them all. The list starts with the newest PAGE
+  // and draws PAGE more as you scroll near its end. `floor` is the oldest
+  // row drawn, by id: a play that arrives goes on top without pushing one
+  // you've reached off the bottom. A new week, filter, view or scope starts
+  // over at PAGE.
+  const PAGE = 40;
+  let floor = null, floorSig = null, shownAll = [];
   const groupHtml = g => `<div class="fd-dg" data-day="${esc(g.key)}"><div class="fd-day">${g.head}</div>${g.rows.map(r => r.html).join('')}</div>`;
   function patchList(listEl, groups, sig) {
     if (!listState || listState.sig !== sig || !listEl.querySelector('.fd-dg')) {
@@ -576,8 +587,10 @@
       const keys = g.rows.map(r => r.k);
       let st = listState.days.get(g.key);
       if (st) {
-        const extra = keys.length - st.keys.length;
-        const same = extra >= 0 && st.keys.every((k, i) => k === keys[i + extra]);
+        // The rows already drawn, still in order, with new ones above
+        // (plays that just came in) and/or below (the next batch).
+        const top = st.keys.length ? keys.indexOf(st.keys[0]) : -1;
+        const same = top >= 0 && top + st.keys.length <= keys.length && st.keys.every((k, i) => k === keys[i + top]);
         if (!same) {
           st.el.insertAdjacentHTML('afterend', groupHtml(g));
           const el = st.el.nextElementSibling;
@@ -585,7 +598,9 @@
           st = { el, head: g.head, keys };
           listState.days.set(g.key, st);
         } else {
-          if (extra > 0) st.el.firstElementChild.insertAdjacentHTML('afterend', g.rows.slice(0, extra).map(r => r.html).join(''));
+          if (top > 0) st.el.firstElementChild.insertAdjacentHTML('afterend', g.rows.slice(0, top).map(r => r.html).join(''));
+          const below = g.rows.slice(top + st.keys.length);
+          if (below.length) st.el.insertAdjacentHTML('beforeend', below.map(r => r.html).join(''));
           if (st.head !== g.head) { st.el.firstElementChild.innerHTML = g.head; st.head = g.head; }
           st.keys = keys;
         }
@@ -675,11 +690,20 @@
     // projection note (k 'p') is never one, however far it moves the projection.
     if (filter === 'big') list = list.filter(e => e.k !== 'p' && Math.abs(e.d) >= 5);
     list = list.slice().reverse();
+    const sig = JSON.stringify([week, filter, view, scope, game, me, opp, done]);
+    if (sig !== floorSig) { floor = null; floorSig = sig; }
+    let cut = floor == null ? -1 : list.findIndex(e => e.id < floor);
+    if (cut < 0) cut = floor == null ? PAGE : list.length;
+    cut = Math.min(list.length, Math.max(cut, PAGE));
+    const full = list;
+    list = full.slice(0, cut);
+    floor = list.length ? list[list.length - 1].id : null;
+    shownAll = full;
     const gp = game ? (games.find(g => g.key === game)?.teams || game.split('-')) : null;
     document.getElementById('fd-gpill').innerHTML = gp ? `<button type="button" class="fd-gpill" data-fd-cleargame>${esc(gp.join(' vs '))} plays<i aria-hidden="true">✕</i></button>` : '';
 
     const perDay = new Map(), upDay = new Map();
-    list.forEach(e => { const d = fdDay(e.t), c = e.k === 'p' ? upDay : perDay; c.set(d, (c.get(d) || 0) + 1); });
+    full.forEach(e => { const d = fdDay(e.t), c = e.k === 'p' ? upDay : perDay; c.set(d, (c.get(d) || 0) + 1); });
     // One group per day (audit XI #15): a poll patches the day that changed
     // and adds only its new rows, instead of rebuilding the whole week.
     const groups = [], dayN = new Map();
@@ -772,7 +796,11 @@
     const keep = anchor && listEl.getBoundingClientRect().top < band ? { id: anchor.dataset.id, top: anchor.getBoundingClientRect().top } : null;
     if (!loaded) { if (!listEl.querySelector('.fd-skel')) listEl.innerHTML = document.getElementById('fd-skel-tpl').innerHTML; listState = null; }
     else if (!groups.length) { listEl.innerHTML = `<div class="empty-note">${empty}</div>`; listState = null; }
-    else patchList(listEl, groups, JSON.stringify([week, filter, view, scope, game, me, opp, done]));
+    else patchList(listEl, groups, sig);
+    const left = loaded ? full.length - list.length : 0;
+    const moreEl = document.getElementById('fd-more');
+    const moreHtml = left > 0 ? `<button type="button" class="fd-link" data-fd-more>Show ${Math.min(left, PAGE)} more</button>` : '';
+    if (moreEl.dataset.h !== moreHtml) { moreEl.innerHTML = moreHtml; moreEl.dataset.h = moreHtml; }
     if (keep) {
       const same = listEl.querySelector(`.fd-row[data-id="${keep.id}"]`);
       if (same) window.scrollBy({ top: same.getBoundingClientRect().top - keep.top, behavior: 'instant' });
@@ -972,6 +1000,25 @@
     if (!e.target.closest('[data-fd-cleargame]')) return;
     game = null; seen = 0; render();
   });
+  // The next batch: the button, or on its own once you're within a few
+  // screens of the end, so a scroll down rarely reaches the button at all.
+  function more() {
+    const i = shownAll.findIndex(e => e.id === floor);
+    if (i < 0 || i >= shownAll.length - 1) return;
+    floor = shownAll[Math.min(shownAll.length - 1, i + PAGE)].id;
+    render();
+  }
+  const moreEl = document.getElementById('fd-more');
+  moreEl.addEventListener('click', e => { if (e.target.closest('[data-fd-more]')) more(); });
+  if ('IntersectionObserver' in window) {
+    const REACH = 900;
+    // Measured after each batch, not left to the observer: a short batch
+    // (Compact rows) can leave the end still in reach, and the observer
+    // only speaks when that changes.
+    const near = () => moreEl.firstElementChild && moreEl.getBoundingClientRect().top < innerHeight + REACH;
+    const step = () => { if (near()) { more(); requestAnimationFrame(() => requestAnimationFrame(step)); } };
+    new IntersectionObserver(es => { if (es.some(x => x.isIntersecting)) step(); }, { rootMargin: `0px 0px ${REACH}px 0px` }).observe(moreEl);
+  }
   document.getElementById('fd-list').addEventListener('click', e => {
     if (!e.target.closest('[data-fd-all]')) return;
     filter = 'all'; try { localStorage.setItem('feedFilter', filter); } catch (err) {}
