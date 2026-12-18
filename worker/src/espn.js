@@ -87,27 +87,33 @@ export async function fetchBoxScores(env, week, matchupPeriod) {
   return espnGet(url, env, { "x-fantasy-filter": JSON.stringify(filter) });
 }
 
-/** ESPN's public (unauthenticated) NFL scoreboard — game score, quarter,
- * clock, and offense possession for every game in a week. Deliberately
- * *not* site.api.espn.com/apis/site/v2/... (the "normal" public sports
- * API): that host's WAF returns a 403 to every request from a deployed
- * Worker (confirmed live — identical request succeeds from a local curl,
- * fails from Cloudflare's IPs), with no header combination found that
- * changes that. cdn.espn.com's core scoreboard page-data endpoint returns
- * the same event/competition shape (one level deeper, under
- * content.sbData) and isn't behind that block. Its team ids are still
- * numerically identical to the fantasy API's proTeamId (e.g. Miami is 15
- * in both), so callers can join the two directly with no translation
- * table. */
+/** ESPN's public (unauthenticated) NFL scoreboard: game score, quarter,
+ * clock, and offense possession for every game in a week. Read from
+ * site.api.espn.com, which is cached 3 seconds. cdn.espn.com's core
+ * scoreboard (same events, one level deeper under content.sbData) is cached
+ * for minutes (max-age 190 seen), so the Feed's game clock sat still over
+ * several plays in a row; it's kept as the fallback, since site.api once
+ * answered a deployed Worker with a 403 (the parlay grader, parlayEspn.js,
+ * has read it from here since 2026-11). Team ids match the fantasy API's
+ * proTeamId (Miami is 15 in both), so callers join the two directly. */
 export async function fetchNflScoreboard(env, week) {
-  const url = `https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year=${env.ESPN_YEAR}&week=${week}&seasontype=2`;
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
-  if (!res.ok) {
-    const body = await res.text().catch(() => "");
-    throw new Error(`NFL scoreboard request failed (${res.status}): ${body.slice(0, 300)}`);
+  const get = async (url, pick) => {
+    const res = await fetch(url, { headers: { Accept: "application/json" } });
+    if (!res.ok) {
+      const body = await res.text().catch(() => "");
+      throw new Error(`NFL scoreboard request failed (${res.status}): ${body.slice(0, 300)}`);
+    }
+    const data = pick(await res.json());
+    if (!data || !Array.isArray(data.events)) throw new Error("NFL scoreboard had no events");
+    return data;
+  };
+  const q = `week=${week}&seasontype=2`;
+  try {
+    return await get(`https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?dates=${env.ESPN_YEAR}&${q}`, (d) => d);
+  } catch (err) {
+    console.error("site.api scoreboard failed, using cdn:", err.message);
+    return get(`https://cdn.espn.com/core/nfl/scoreboard?xhr=1&year=${env.ESPN_YEAR}&${q}`, (d) => d?.content?.sbData || null);
   }
-  const data = await res.json();
-  return data?.content?.sbData || null;
 }
 
 /** `scheduleSettings.matchupPeriods` is {matchupId: [week, week, ...]} —
