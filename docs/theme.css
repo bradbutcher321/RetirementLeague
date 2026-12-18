@@ -520,9 +520,15 @@ body{
    the dashboard's own root rule, which turns the root fade off for its
    toggles; a browser without types arrives at the dashboard unfaded.
    The new page fades in over the old one, which holds still underneath:
-   two half-faded pictures on black would dim the screen mid-way. */
+   two half-faded pictures on black would dim the screen mid-way.
+   Not on iPhone/iPad (-webkit-touch-callout is iOS WebKit's alone): a
+   scroll started while the next page was still loading came through the
+   page fade with the fixed tab bar riding the page instead of the screen,
+   and it stayed that way on every page until the app was closed. */
 @media (prefers-reduced-motion: no-preference){
-  @view-transition{ navigation: auto; types: page; }
+  @supports not (-webkit-touch-callout: none){
+    @view-transition{ navigation: auto; types: page; }
+  }
 }
 html:active-view-transition-type(page)::view-transition-group(root){ animation-duration: .22s; animation-timing-function: ease; }
 html:active-view-transition-type(page)::view-transition-old(root){ animation: none; mix-blend-mode: normal; }
