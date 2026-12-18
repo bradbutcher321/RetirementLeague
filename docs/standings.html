@@ -424,17 +424,28 @@
   // fetched for the season in progress; null until it lands or if it fails.
   const WORKER_URL = 'https://retirement-league-refresh-proxy.bradbutcher321.workers.dev';
   let LIVE = null, liveAsked = false;
+  function useLive(d) {
+    RaceSim.apply(d);
+    LIVE = { week: d.week, raw: d, ahead: new Map((d.teams || []).filter(t => t.manager).map(t => [t.manager, t.ahead || []])) };
+    // The table now comes from the Worker (audit V #11): say what it counts.
+    if (bandOn()) setPageStatus(`Through Week ${playoffsOn() ? d.regularSeasonWeeks : liveFinal() ? d.week : d.week - 1}`);
+  }
   function askLive() {
     if (liveAsked) return;
     liveAsked = true;
-    fetch(WORKER_URL, { cache: 'no-store' }).then(r => r.json()).then(d => {
-      RaceSim.apply(d);
-      LIVE = { week: d.week, raw: d, ahead: new Map((d.teams || []).filter(t => t.manager).map(t => [t.manager, t.ahead || []])) };
-      // The table now comes from the Worker (audit V #11): say what it counts.
-      if (bandOn()) setPageStatus(`Through Week ${playoffsOn() ? d.regularSeasonWeeks : liveFinal() ? d.week : d.week - 1}`);
-      render();
-    }).catch(err => console.error('Schedule left:', err));
+    fetch(WORKER_URL, { cache: 'no-store' }).then(r => r.json()).then(d => { useLive(d); render(); })
+      .catch(err => console.error('Schedule left:', err));
   }
+  // The Worker's last answer, kept by the service worker (sw.js), so the
+  // first draw already has the odds and the band: drawn from league.json
+  // alone, the last column read Win % and turned into Odds a moment later
+  // on every open. Only a copy from the last day, as Live's paintFromCache;
+  // the fresh answer still redraws over it. Waited on for 300ms at most.
+  const liveSaved = Promise.race([
+    'caches' in window ? caches.match(WORKER_URL, { ignoreVary: true }).then(r => (r ? r.json() : null))
+      .then(d => (d && d.teams && Date.now() - new Date(d.updatedAt).getTime() < 864e5 ? d : null)).catch(() => null) : null,
+    new Promise(r => setTimeout(r, 300, null)),
+  ]);
 
   // Idiot of the Week (audit XI #19): the last vote's winner wears the tag
   // until the next one is in (the Worker's /idiot, "wearing"); ties all wear it.
@@ -917,8 +928,9 @@
     if (b) { bumpPick = bumpOn() === b.dataset.m ? null : b.dataset.m; drawBump(); }
   });
 
-  LG.load().then(data => {
+  Promise.all([LG.load(), liveSaved]).then(([data, saved]) => {
     D = data;
+    if (saved && !LIVE) useLive(saved);
     // A shared link's ?year=2024&tab=reg, where it names a real year and
     // tab. No year means this season; ?year=all is the All-Time table.
     if (TABS.some(([k]) => k === urlParam('tab'))) tab = urlParam('tab');
