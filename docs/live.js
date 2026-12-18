@@ -5869,9 +5869,7 @@
   // Background tabs don't poll (each poll costs Worker/KV quota); coming
   // back to the tab refreshes right away if the data is stale.
   let lastLoadAt = 0;
-  // The footer's pace is set once the first load says whether a game is on
-  // (audit XI #4), not only on the first 15-second tick.
-  const loadDashboardTracked = () => { lastLoadAt = Date.now(); return Promise.resolve(loadDashboard()).then(r => { setRefreshNote(pace()); return r; }); };
+  const loadDashboardTracked = () => { lastLoadAt = Date.now(); return loadDashboard(); };
   // Pull to refresh (page-common.js) polls instead of reloading, so open
   // matchup cards stay open.
   window.pageRefresh = () => Promise.all([loadDashboardTracked(), typeof loadParlayHighlight === 'function' ? loadParlayHighlight() : null]);
@@ -5886,7 +5884,6 @@
   };
   setInterval(() => {
     const ms = pace();
-    setRefreshNote(ms);
     if (!document.hidden && Date.now() - lastLoadAt >= ms - 500) loadDashboardTracked();
   }, AUTO_REFRESH_MS);
   document.addEventListener('visibilitychange', () => {

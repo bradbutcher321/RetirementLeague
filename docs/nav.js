@@ -1427,15 +1427,13 @@
     bar.addEventListener('focusin', () => bar.classList.remove('tucked'));
   }
 
-  // The same one-line footer on every page: where the data comes from, plus
-  // an optional per-page note (data-note), with data-source standing in for
-  // the default where a page doesn't read ESPN at all (Parlay Results).
+  // The footer holds only a page's own note (data-note), when it has one;
+  // where the data comes from and how often it refreshes aren't said.
   function renderFooter() {
     const foot = document.getElementById('site-footer');
     if (!foot) return;
-    const parts = [foot.dataset.source || 'Data via ESPN Fantasy'];
-    if (foot.dataset.note) parts.push(foot.dataset.note);
-    foot.textContent = parts.join(' · ');
+    foot.textContent = foot.dataset.note || '';
+    foot.hidden = !foot.dataset.note;
   }
 
   function render() { renderNav(); renderFooter(); claimFromLink(); }

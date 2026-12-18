@@ -90,15 +90,6 @@ function pollMs(games) {
   });
   return on ? POLL_FAST : POLL_SLOW;
 }
-// The footer's last line says which (nav.js draws the footer).
-function setRefreshNote(ms) {
-  const foot = document.getElementById('site-footer');
-  if (!foot) return;
-  const note = ms <= POLL_FAST ? 'Refreshes every 15 seconds' : 'Refreshes every 2 minutes until a game is on';
-  if (foot.dataset.note === note) return;
-  foot.dataset.note = note;
-  foot.textContent = [foot.dataset.source || 'Data via ESPN Fantasy', note].join(' · ');
-}
 
 // One fetch per data file per page (audit X #32): nav.js, rivals.js,
 // league-common.js and the page all ask for data/league.json, and Live

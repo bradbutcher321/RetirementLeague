@@ -326,10 +326,10 @@
     </section>
 
     <template id="fd-skel-tpl"><span class="sr-only">Loading…</span><div class="sk fd-skel" aria-hidden="true" style="padding:0;background:none;border:0;box-shadow:none"><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:70%;height:13px"></i><i style="width:45%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:62%;height:13px"></i><i style="width:40%;height:10px"></i></div><i style="width:48px;height:18px"></i></div><div class="sk-item"><i class="o" style="width:42px;height:42px"></i><div class="sk-col"><i style="width:66%;height:13px"></i><i style="width:50%;height:10px"></i></div><i style="width:48px;height:18px"></i></div></div></template>
-    <footer id="site-footer"></footer>
+    <footer id="site-footer" hidden></footer>
   </div>
-<script src="nav.js?v=218981e4"></script>
-<script src="page-common.js?v=4674c415"></script>
+<script src="nav.js?v=ac3ec0b8"></script>
+<script src="page-common.js?v=dc77d7c7"></script>
 <script>
   // The Worker saves a row each time a starter's points move
   // (worker/src/scoreFeed.js). Each poll asks only for the rows after the
@@ -940,13 +940,11 @@
   // Background tabs don't poll; coming back refreshes right away if stale.
   renderAsk();
   window.pageRefresh = () => load(true); // pull to refresh (page-common.js)
-  // The footer's pace once the first load says whether a game is on (audit XI #4).
-  load().then(() => setRefreshNote(pace()));
+  load();
   // Fast only around games (audit X #27, page-common.js pollMs).
   const pace = () => pollMs(((board && board.games) || []).map(g => ({ state: g.state, ko: g.ko })));
   setInterval(() => {
     const ms = pace();
-    setRefreshNote(ms);
     if (!document.hidden && Date.now() - lastAt >= ms - 500) load();
   }, REFRESH_MS);
   document.addEventListener('visibilitychange', () => {
