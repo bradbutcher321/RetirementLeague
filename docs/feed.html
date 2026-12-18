@@ -32,9 +32,10 @@
      week in one list. Mocked up and picked in the Feed Redesign artifact:
      A Lines rows, polish 1 (day play counts), 3, 4, 5 and 6.
 
-     A band pinned under the top edge holds the score ticker (Everyone, then
-     the six matchups, yours first: tapping one shows just its plays) and the
-     Big plays / All and Detailed / Compact switches. Under it, Live now: the
+     The Big plays / All and Detailed / Compact switches sit at the top and
+     scroll away; under them a band pinned under the top edge holds the score
+     ticker (Everyone, then the six matchups, yours first: tapping one shows
+     just its plays). Under it, Live now: the
      NFL games in progress with the league's starters in them (on a matchup,
      only its games and starters), beside the list on a wide screen.
 
@@ -55,8 +56,11 @@
     -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
     box-shadow: 0 1px 0 var(--line), 0 12px 18px -14px rgba(0,0,0,0.9);
   }
-  .fd-band .seg{ margin: 0; }
-  .fd-row2{ display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  /* On a wide screen the ticker is in the side column, so the band is empty. */
+  .fd-band:empty{ display: none; }
+  .fd-row2 .seg{ margin: 0; }
+  .fd-row2{ display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 4px; }
+  .fd-row2:empty{ display: none; }
   .fd-row2 .seg button{ padding: 0 12px; }
   @media (max-width: 480px){ .fd-band{ margin-inline: -14px; padding-inline: 14px; } }
 
@@ -315,6 +319,7 @@
     <section>
       <div id="fd-ask"></div>
       <div id="fd-sum"></div>
+      <div class="fd-row2" id="fd-opts"></div>
       <div class="fd-band" id="fd-band"></div>
       <div class="fd-grid" id="fd-grid">
         <aside class="fd-side" id="fd-side"></aside>
@@ -641,7 +646,7 @@
     const livePlayers = new Set();
     live.forEach(g => g.players.forEach(p => livePlayers.add(p.m)));
 
-    // ----- The band: ticker, then Big plays / All and Detailed / Compact -----
+    // ----- Big plays / All and Detailed / Compact, then the band: the ticker -----
     const btn = (attr, k, label, on) => `<button type="button"${on ? ' class="on"' : ''} data-fd-${attr}="${k}" aria-pressed="${on}">${label}</button>`;
     const tile = (p, key) => {
       const [a, b] = p, on = !!pair && pair.includes(a);
@@ -659,11 +664,10 @@
       </div>`;
     // On a wide screen the ticker moves out of the band into the side column.
     const wide = WIDE.matches;
-    document.getElementById('fd-band').innerHTML = (wide ? '' : tkHtml) + `
-      <div class="fd-row2">
+    document.getElementById('fd-opts').innerHTML = `
         <div class="seg" role="group" aria-label="Which plays">${btn('filter', 'big', 'Big plays', filter === 'big')}${btn('filter', 'all', 'All', filter === 'all')}</div>
-        <div class="seg" role="group" aria-label="Row detail">${btn('view', 'detailed', 'Detailed', view === 'detailed')}${btn('view', 'compact', 'Compact', view === 'compact')}</div>
-      </div>`;
+        <div class="seg" role="group" aria-label="Row detail">${btn('view', 'detailed', 'Detailed', view === 'detailed')}${btn('view', 'compact', 'Compact', view === 'compact')}</div>`;
+    document.getElementById('fd-band').innerHTML = wide ? '' : tkHtml;
     if (!wide) document.getElementById('fd-tk').scrollLeft = tkLeft;
     // Whose score moved since the last poll: their ticker number flashes gold.
     managers.forEach(m => {
@@ -894,13 +898,15 @@
     });
   }
 
-  document.getElementById('fd-band').addEventListener('click', e => {
+  const onBand = e => {
     const s = e.target.closest('[data-fd-scope]'), f = e.target.closest('[data-fd-filter]'), v = e.target.closest('[data-fd-view]');
     if (s) { scope = s.dataset.fdScope; game = null; try { localStorage.setItem('feedScope', scope); } catch (err) {} }
     if (f) { filter = f.dataset.fdFilter; try { localStorage.setItem('feedFilter', filter); } catch (err) {} }
     if (v) { view = v.dataset.fdView; try { localStorage.setItem('feedView', view); } catch (err) {} }
     if (s || f || v) { seen = 0; render(); }
-  });
+  };
+  document.getElementById('fd-band').addEventListener('click', onBand);
+  document.getElementById('fd-opts').addEventListener('click', onBand);
   document.getElementById('fd-side').addEventListener('click', e => {
     const sc = e.target.closest('[data-fd-scope]');
     if (sc) { scope = sc.dataset.fdScope; game = null; try { localStorage.setItem('feedScope', scope); } catch (err) {} seen = 0; render(); return; }
