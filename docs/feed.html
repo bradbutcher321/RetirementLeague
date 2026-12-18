@@ -32,63 +32,53 @@
      week in one list. Mocked up and picked in the Feed Redesign artifact:
      A Lines rows, polish 1 (day play counts), 3, 4, 5 and 6.
 
-     The Big plays / All and Detailed / Compact switches sit at the top and
-     scroll away; under them a band pinned under the top edge holds the score
-     ticker (Everyone, then the six matchups, yours first: tapping one shows
-     just its plays). Under it, Live now: the
-     NFL games in progress with the league's starters in them (on a matchup,
-     only its games and starters), beside the list on a wide screen.
+     One Filter button opens a panel (a sheet on a phone, a menu on a wide
+     screen) with the matchups to show (Everyone, or any number of them),
+     Big plays / All and Detailed / Compact. Beside it on a wide screen,
+     under it three to a row on a phone, a score tile for each matchup
+     shown; the tiles only show scores. Mocked up and picked 2026-12-18
+     (Feed scope canvas, C3b). Under them, Live now: the NFL games in
+     progress with the league's starters in them (with matchups picked,
+     only their games and starters), beside the list on a wide screen.
+     Kickoffs still to come are a sheet behind the header's "next" link.
 
      Whose is whose: you in your ring color (You › Settings), your opponent
      white, anyone else's scorer gold; numbers that are only context (other
      matchups, the median) grey. */
-  .fd-wrap{ --fd-soft: #C9C9C5; }
+  /* On body, not .fd-wrap: the sheets hang off body and use it too. */
+  body{ --fd-soft: #C9C9C5; }
   body:has(.nav-bar:not(.tucked)){ --nav-shown: var(--nav-h, 0px); }
-  .fd-band{
-    position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--nav-shown, 0px) + var(--fold-shown, 0px)); z-index: 20;
-    margin: 0 -20px 12px; padding: 8px 20px 9px; background: var(--bg);
-    display: grid; gap: 8px;
-    transition: box-shadow .2s ease, top .25s ease, background-color .2s ease;
-  }
-  /* Polish 6: once pinned, the band frosts over the plays under it. */
-  .fd-band.stuck{
-    background: rgba(14,14,14,0.84);
-    -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
-    box-shadow: 0 1px 0 var(--line), 0 12px 18px -14px rgba(0,0,0,0.9);
-  }
-  /* On a wide screen the ticker is in the side column, so the band is empty. */
+  .fd-bandwrap{ position: relative; margin-bottom: 12px; }
+  .fd-band{ display: grid; gap: 8px; }
   .fd-band:empty{ display: none; }
-  .fd-row2 .seg{ margin: 0; }
-  .fd-row2{ display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0 0 4px; }
-  .fd-row2:empty{ display: none; }
-  .fd-row2 .seg button{ padding: 0 12px; }
-  @media (max-width: 480px){ .fd-band{ margin-inline: -14px; padding-inline: 14px; } }
+  /* Filter: a pill the height of a track. Gold while the list is narrowed
+     (matchups picked, or Big plays). */
+  .fd-filter{
+    justify-self: start; flex: none; position: relative; display: inline-flex; align-items: center; gap: 7px;
+    height: 44px; padding: 0 15px 0 12px; border-radius: 999px;
+    border: 1px solid var(--ctl-line); background: var(--ctl-bg); color: var(--text);
+    font: 700 var(--fs-small)/1 var(--body); cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .fd-filter::before{ content: ''; position: absolute; inset: -4px 0; }
+  .fd-filter svg{ width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; }
+  .fd-filter.on{ border-color: var(--gold); background: rgba(212,180,106,0.12); color: var(--gold); }
+  .fd-filter:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
 
-  /* The ticker: one tile per matchup, both current scores with each
-     projection beside it. Tiles size to their content so no name is ever
-     cut; a phone scrolls them sideways, a wide screen stretches them. */
-  .tk{ display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 0 20px; scroll-padding-inline: 20px; }
-  .tk::-webkit-scrollbar{ display: none; }
-  @media (max-width: 480px){ .tk{ margin-inline: -14px; padding-inline: 14px; scroll-padding-inline: 14px; } }
+  /* The score tiles: one per matchup shown, both current scores. Three to
+     a row on a phone, each a third wide however many there are (a lone
+     tile stretched across the row looked wrong); one line on a wide screen. */
+  .tk{ display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tk:empty{ display: none; }
   .tk-t{
-    position: relative; flex: none; min-width: 146px; min-height: 50px;
+    position: relative; min-width: 0; min-height: 50px;
     display: grid; align-content: center; gap: 2px; padding: 6px 10px;
     border-radius: 12px; border: 1px solid var(--line);
     background: linear-gradient(165deg, var(--surface-2), var(--surface));
-    color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
   }
-  .tk-t.all{ min-width: 88px; }
   /* Polish 5: your matchup's tile in your ring color. */
   .tk-t.mine{ border-color: color-mix(in srgb, var(--me-ring) 55%, transparent); background: linear-gradient(165deg, color-mix(in srgb, var(--me-ring) 11%, var(--surface-2)), var(--surface)); }
-  /* The selected tile: the outlined gold chip the site uses for an outer
-     filter, so the solid gold below stays the strongest mark in the band. */
-  .tk-t.on{ border-color: var(--gold); box-shadow: inset 0 0 0 1px var(--gold); background: linear-gradient(165deg, rgba(212,180,106,0.13), rgba(212,180,106,0.05)); }
-  .tk-t:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
-  .tk-all{ font-weight: 700; font-size: var(--fs-small); }
-  .tk-t.on .tk-all{ color: var(--gold); }
-  .tk-sub{ font-size: var(--fs-label); color: var(--text-dim); white-space: nowrap; }
-  .tk-r{ display: grid; grid-template-columns: minmax(max-content, 1fr) auto 28px; align-items: baseline; column-gap: 6px; }
-  .tk-n{ font-size: var(--fs-detail); font-weight: 600; color: var(--fd-soft); white-space: nowrap; }
+  .tk-r{ display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; column-gap: 7px; }
+  .tk-n{ font-size: var(--fs-detail); font-weight: 600; color: var(--fd-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .tk-n.mc{ color: var(--me-ring); } .tk-n.wt{ color: var(--text); }
   .tk-s{ font-family: var(--scoreboard); font-weight: 700; font-size: 1.02rem; line-height: 1.05; font-variant-numeric: tabular-nums; text-align: right; }
   .tk-s.trail{ color: var(--text-dim); }
@@ -97,30 +87,57 @@
   .tk-s.bump{ animation: fd-bump .9s ease-out; }
   @keyframes fd-bump{ 0%{ color: var(--gold); text-shadow: 0 0 14px rgba(212,180,106,0.7); } }
   @keyframes fd-pulse{ 0%, 100%{ opacity: 1; transform: scale(1); } 50%{ opacity: .45; transform: scale(1.35); } }
+  @media (max-width: 400px){ .tk-t{ padding: 6px 8px; } .tk-r{ column-gap: 5px; } }
   @media (min-width: 900px){
-    .tk{ margin: 0; padding: 0; gap: 5px; }
-    .tk-t{ flex: 1 0 auto; min-width: 0; padding: 6px 8px; }
-    .tk-t.all{ flex: 0 0 auto; }
-    .tk-r{ column-gap: 5px; } .tk-n{ font-size: var(--fs-detail); } .tk-s{ font-size: 0.98rem; }
+    .fd-band{ display: flex; align-items: center; gap: 6px; }
+    .tk{ display: flex; flex: 1; min-width: 0; }
+    .tk-t{ flex: 0 0 150px; }
   }
+
+  /* ---------- The Filter panel ----------
+     Matchups as checkbox rows (both scores, both projections), then the
+     two switches. A bottom sheet on a phone; from 720px a menu under the
+     button. */
+  .ff-pop{ position: absolute; left: 0; z-index: 30; width: 352px; max-width: 100%; padding: 4px 10px 12px; border-radius: 16px; background: #181818; border: 1px solid rgba(255,255,255,0.12); box-shadow: 0 18px 44px rgba(0,0,0,0.7); }
+  .ff-list{ display: grid; gap: 6px; }
+  .ff-row{ display: flex; align-items: center; gap: 14px; width: 100%; min-height: 52px; padding: 6px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--item); color: var(--text); font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .ff-row.on{ border-color: var(--gold); background: var(--lead-tint); }
+  .ff-row:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
+  @media (hover: hover){ .ff-row:not(.on):hover{ background: var(--item-hover); } }
+  .ff-all{ flex: 1; font-weight: 700; font-size: var(--fs-small); }
+  .ff-row.on .ff-all{ color: var(--gold); }
+  .ff-g{ flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto 34px; column-gap: 8px; row-gap: 1px; align-items: baseline; }
+  .ff-g .tk-n{ font-size: var(--fs-small); }
+  .ff-box{ flex: none; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid rgba(255,255,255,0.34); display: grid; place-items: center; }
+  .ff-box svg{ width: 13px; height: 13px; fill: none; stroke: var(--ctl-on-ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .ff-row.on .ff-box{ background: var(--gold); border-color: var(--gold); }
+  .ff-row.on .ff-box svg{ opacity: 1; }
+  .ff-opts{ display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; }
+  .ff-opts .seg{ margin: 0; }
+  .ff-opts .seg button{ padding: 0 12px; }
+
+  /* ---------- The kickoffs sheet ----------
+     One line per kickoff time this week: when, the game (or how many),
+     and whose starters are in it. Up next used to be a strip of cards
+     above the list. */
+  .kk-row{ display: grid; grid-template-columns: 88px minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 40px; padding: 0 4px; border-bottom: 1px solid var(--line); font-size: var(--fs-small); }
+  .kk-row:last-child{ border-bottom: 0; }
+  .kk-w{ font: 700 0.92rem/1 var(--scoreboard); letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; }
+  .kk-g{ color: var(--fd-soft); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kk-c{ font-size: var(--fs-detail); color: var(--text-dim); white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .kk-c b{ font-weight: 600; }
+  @media (min-width: 720px){ #ko-sheet{ left: 50%; right: auto; width: 520px; margin-left: -260px; } }
 
   /* ---------- Live now, and the list beside it on a wide screen ---------- */
   .fd-side:empty{ display: none; }
-  /* From 1080px the ticker lives in the side column as a list, so the
-     list keeps its width all week, live games or not. */
-  @media (min-width: 1080px){
-    .fd-side .tk{ flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 6px; }
-    .fd-side .tk-t, .fd-side .tk-t.all{ flex: none; width: 100%; min-width: 0; }
-    .fd-side .fd-live{ margin-top: 16px; }
-  }
   .fd-side{ margin-bottom: 12px; min-width: 0; }
   .fd-main{ min-width: 0; }
   @media (min-width: 900px){
     .fd-grid.has-side{ display: grid; grid-template-columns: minmax(0,1fr) 320px; gap: 18px; align-items: start; }
     .fd-grid.has-side .fd-side{
       grid-column: 2; grid-row: 1; margin: 0;
-      position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--nav-shown, 0px) + var(--fold-shown, 0px) + var(--band-h, 0px) + 4px);
-      max-height: calc(100vh - var(--nav-shown, 0px) - var(--band-h, 0px) - 24px); overflow-y: auto; scrollbar-width: none;
+      position: sticky; top: calc(env(safe-area-inset-top, 0px) + var(--nav-shown, 0px) + var(--fold-shown, 0px) + 8px);
+      max-height: calc(100vh - var(--nav-shown, 0px) - 24px); overflow-y: auto; scrollbar-width: none;
       transition: top .25s ease;
     }
     .fd-grid.has-side .fd-side::-webkit-scrollbar{ display: none; }
@@ -161,36 +178,6 @@
   .pl b{ font-family: var(--scoreboard); font-weight: 700; font-size: 0.92rem; font-variant-numeric: tabular-nums; }
   .pl b.mc{ color: var(--me-ring); }
   .gt-more{ font-size: var(--fs-label); color: var(--text-dim); }
-  /* Up next: every kickoff still to come opens with a gold lead-in card (day,
-     time, how many starters play in that window), then that window's games.
-     A game tile says whose starters are in it. */
-  .ln-strip .ko{
-    flex: none; width: 96px; padding: 9px 10px; border-radius: 14px; border: 1px solid var(--lead-line); background: var(--lead-tint);
-    display: grid; align-content: space-between; gap: 6px;
-  }
-  .ln-strip .ko:not(:first-child){ margin-left: 6px; }
-  .ko-d{ font-family: var(--scoreboard); font-weight: 800; font-size: var(--fs-label); letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold); }
-  .ko-t{ font-family: var(--scoreboard); font-weight: 800; font-size: 1.3rem; line-height: 1; margin-top: 2px; }
-  .ko-n{ font-family: var(--scoreboard); font-weight: 800; font-size: 2.2rem; line-height: 0.9; color: var(--gold); font-variant-numeric: tabular-nums; }
-  .ko-l, .ko-g{ font-size: var(--fs-label); color: var(--text-dim); }
-  .ko-l{ margin-top: 2px; }
-  .gt.pre{ width: 158px; align-content: start; }
-  .gt.pre .gt-top{ color: var(--text); }
-  .gt.pre .gt-tm{ font-weight: 700; font-size: 0.9rem; }
-  /* Every manager with a starter in the game, five to a row on a phone; the
-     count rides the ring as a badge when it's more than one. */
-  .gt-pl.own{ display: flex; flex-wrap: wrap; gap: 7px 4px; padding-top: 15px; }
-  .own-r{ position: relative; flex: none; }
-  .own-r .pl-m{ width: 22px; height: 22px; }
-  .own-r sup{ position: absolute; top: -5px; right: -3px; min-width: 13px; height: 13px; padding: 0 3px; border-radius: 7px; display: grid; place-items: center; font: 800 var(--fs-label)/1 var(--body); font-variant-numeric: tabular-nums; background: #2A2A28; color: var(--text); box-shadow: 0 0 0 2px var(--surface); }
-  .own-r sup.mc{ background: var(--me-ring); color: var(--ink, #0A0A08); }
-  .own-r sup.wt{ background: var(--text); color: var(--ink, #0A0A08); }
-  @media (min-width: 900px){
-    .fd-grid.has-side .ln-strip .ko{ width: auto; grid-template-columns: 1fr auto; align-items: end; align-content: center; padding: 9px 14px; margin-left: 0; }
-    .fd-grid.has-side .ln-strip .ko .ko-n, .fd-grid.has-side .ln-strip .ko .ko-l{ text-align: right; }
-    .fd-grid.has-side .ln-strip .ko .ko-g{ display: none; }
-    .fd-grid.has-side .gt.pre{ width: auto; }
-  }
   .fd-gpill{
     display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 6px 0 14px; margin-bottom: 10px;
     border-radius: 999px; border: 1px solid var(--gold); background: var(--lead-tint); color: var(--gold);
@@ -258,9 +245,9 @@
   /* ---------- Between weeks (site audit VIII #9) ----------
      The week stepper (the dashboard's pill; nav.js moves it into the title
      row), and on a finished week its biggest plays above the list. The
-     ticker holds the finals. */
+     score tiles hold the finals. */
   .fd-link:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
-  .fd-link{ font: inherit; font-weight: 600; color: var(--gold); background: none; border: 0; padding: 6px 2px; margin: -6px 0; cursor: pointer; }
+  .fd-link{ font: inherit; font-weight: 600; color: var(--gold); background: none; border: 0; padding: 13px 2px; margin: -13px 0; cursor: pointer; }
   .fd-sum{ padding: 12px 12px 12px; margin-bottom: 12px; }
   .fd-sum .ln-h{ margin-bottom: 2px; }
   .fd-sum-note{ margin: 10px 4px 0; font-size: var(--fs-detail); color: var(--text-dim); }
@@ -286,9 +273,11 @@
   .fd-skel{ display: grid; gap: 6px; }
   .fd-skel .sk-item{ grid-template-columns: 42px minmax(0,1fr) 48px; display: grid; align-items: center; gap: 10px; }
   /* The week sheet (audit IX #2), in the shape of Live's week picker. */
-  #wk-sheet .sheet-grab{ position: relative; }
-  #wk-sheet .sheet-head{ padding: 8px 18px 0; }
-  #wk-sheet .sheet-body{ padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  :is(#wk-sheet, #ko-sheet, .ff-sheet) .sheet-grab{ position: relative; }
+  :is(#wk-sheet, #ko-sheet) .sheet-head{ padding: 8px 18px 0; }
+  :is(#wk-sheet, #ko-sheet) .sheet-body{ padding: 0 18px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .ff-sheet .sheet-body{ padding: 0 14px calc(20px + env(safe-area-inset-bottom, 0px)); }
+  .ff-sheet .wk-sheet-label, .ff-pop .wk-sheet-label{ margin-left: 4px; }
   .wk-done{ position: absolute; right: 8px; top: 0; font: 600 var(--fs-small) var(--body); color: var(--gold); background: none; border: 0; padding: 8px 12px; min-height: 36px; cursor: pointer; }
   .wk-done:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
   .wk-sheet-label{ font-size: var(--fs-label); text-transform: uppercase; letter-spacing: 0.07em; color: var(--text-dim); margin: 10px 0 6px; }
@@ -296,7 +285,7 @@
   @keyframes fd-in{ from{ opacity: 0; transform: translateY(-6px); } }
   @media (prefers-reduced-motion: reduce){
     .fd-new, .tk-s.bump, .tk-live, .gt-dot{ animation: none; }
-    .fd-band, .fd-grid.has-side .fd-side{ transition: none; }
+    .fd-grid.has-side .fd-side{ transition: none; }
   }
 </style>
 </head>
@@ -319,8 +308,7 @@
     <section>
       <div id="fd-ask"></div>
       <div id="fd-sum"></div>
-      <div class="fd-row2" id="fd-opts"></div>
-      <div class="fd-band" id="fd-band"></div>
+      <div class="fd-bandwrap"><div class="fd-band" id="fd-band"></div><div id="ff-host"></div></div>
       <div class="fd-grid" id="fd-grid">
         <aside class="fd-side" id="fd-side"></aside>
         <div class="fd-main">
@@ -351,9 +339,12 @@
   let week = null, events = [], maxId = 0, pairs = [], board = null, updatedAt = null, busy = false, seen = 0, loaded = false, lastAt = 0;
   let pinned = parseInt(new URLSearchParams(location.search).get('week'), 10) || null, liveWeek = null, firstWeek = null, seq = 0;
   const frozen = () => !!(pinned && liveWeek && pinned < liveWeek && loaded);
-  // scope: 'all', 'mine' (your matchup) or 'm:<manager>' (that manager's
-  // matchup this week; a week without it falls back to Everyone).
+  // scope: 'all', 'mine' (your matchup) or 'm:<manager>|<manager>…' (those
+  // managers' matchups this week, any number of them; a week with none of
+  // them falls back to Everyone).
   let scope = 'mine', filter = 'big', view = 'detailed', game = null;
+  // What the last render worked out, for the Filter panel and the kickoffs sheet.
+  let fx = null;
   const prevCur = new Map();
   const ASK_KEY = 'rl-feed-me-ask-hidden';
   try {
@@ -361,8 +352,6 @@
     scope = localStorage.getItem('feedScope') || 'mine';
     filter = localStorage.getItem('feedFilter') === 'all' ? 'all' : 'big';
   } catch (e) {}
-  const WIDE = matchMedia('(min-width: 1080px)');
-  WIDE.addEventListener('change', () => { if (loaded) render(); });
   const ET = 'America/New_York';
   const fdTime = ms => new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone: ET });
   const fdDay = ms => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', timeZone: ET });
@@ -508,11 +497,13 @@
     const day = ms => new Date(ms).toLocaleDateString('en-US', { weekday: 'long', ...tz });
     const at = ms => `${day(ms)} ${new Date(ms).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', ...tz }).replace(':00', '')}`;
     const live = games.filter(g => g.state === 'in');
-    if (live.length) { const n = live.reduce((t, g) => t + (g.players || []).length, 0); return { live: true, html: `<b>${live.length} game${live.length === 1 ? '' : 's'} live</b> · ${n} starter${n === 1 ? '' : 's'} playing`, text: `${live.length} game${live.length === 1 ? '' : 's'} live` }; }
     const pre = games.filter(g => g.state === 'pre').map(g => Date.parse(g.ko)).sort((a, b) => a - b);
     const post = games.filter(g => g.state === 'post').map(g => Date.parse(g.ko)).sort((a, b) => b - a);
-    if (post.length && pre.length) return { html: `<b>${day(post[0])} final</b> · ${at(pre[0])} next`, text: `${at(pre[0])} next` };
-    if (pre.length) return { html: `First kickoff ${at(pre[0])}`, text: `Kickoff ${at(pre[0])}` };
+    // The next kickoff opens the week's kickoffs (they used to be the Up next strip).
+    const ko = label => `<button type="button" class="fd-link" data-fd-ko aria-haspopup="dialog">${label} ›</button>`;
+    if (live.length) { const n = live.reduce((t, g) => t + (g.players || []).length, 0); return { live: true, html: `<b>${live.length} game${live.length === 1 ? '' : 's'} live</b> · ${pre.length ? ko(`${at(pre[0])} next`) : `${n} starter${n === 1 ? '' : 's'} playing`}`, text: `${live.length} game${live.length === 1 ? '' : 's'} live` }; }
+    if (post.length && pre.length) return { html: `<b>${day(post[0])} final</b> · ${ko(`${at(pre[0])} next`)}`, text: `${at(pre[0])} next` };
+    if (pre.length) return { html: ko(`First kickoff ${at(pre[0])}`), text: `Kickoff ${at(pre[0])}` };
     if (post.length) return { html: '<b>Final</b>', text: 'Final' };
     return { html: board ? 'Updated' : '', text: '' };
   }
@@ -614,7 +605,8 @@
     // says what it's doing, and the time only once it's a few minutes old.
     const done = !!(week && liveWeek && week < liveWeek);
     const st = weekState();
-    document.getElementById('fd-updated-label').innerHTML = done ? '<b>Final</b> ·' : st.html;
+    const lab = document.getElementById('fd-updated-label'), labHtml = done ? '<b>Final</b> ·' : st.html;
+    if (lab.dataset.h !== labHtml) { lab.innerHTML = labHtml; lab.dataset.h = labHtml; }
     document.getElementById('fd-updated').innerHTML = done ? `<button type="button" class="fd-link" data-fd-live>Week ${liveWeek} is live ›</button>`
       : updatedAt && Date.now() - Date.parse(updatedAt) > 3 * 60 * 1000 ? esc('· updated ' + formatUpdated(updatedAt)) : '';
     document.querySelector('.updated-block').classList.toggle('live', !done && !!st.live);
@@ -629,9 +621,11 @@
     // Yours first, you on top; the rest as ESPN lists them.
     const mineP = me && pairs.find(p => p.includes(me));
     const order = (mineP ? [[me, opp]] : []).concat(pairs.filter(p => p !== mineP));
-    const pair = scope === 'all' ? null
-      : scope === 'mine' ? (mineP ? [me, opp] : null)
-      : order.find(p => p.includes(scope.slice(2))) || null;
+    // The matchups picked in Filter; none is Everyone.
+    const picked = scope === 'all' ? []
+      : scope === 'mine' ? (mineP ? [order[0]] : [])
+      : order.filter(p => scope.slice(2).split('|').some(m => p.includes(m)));
+    const sel = picked.length ? new Set(picked.flat()) : null;
     const tone = m => (m === me ? 'mc' : opp && m === opp ? 'wt' : '');
     const sTone = m => tone(m) || 'gold', oTone = m => tone(m) || 'soft';
     const name = (m, t) => `<span class="hl ${t}">${esc(m)}</span>`;
@@ -646,43 +640,36 @@
     const livePlayers = new Set();
     live.forEach(g => g.players.forEach(p => livePlayers.add(p.m)));
 
-    // ----- Big plays / All and Detailed / Compact, then the band: the ticker -----
-    const btn = (attr, k, label, on) => `<button type="button"${on ? ' class="on"' : ''} data-fd-${attr}="${k}" aria-pressed="${on}">${label}</button>`;
-    const tile = (p, key) => {
-      const [a, b] = p, on = !!pair && pair.includes(a);
+    // ----- The band: Filter, then a score tile for each matchup shown -----
+    const tile = p => {
+      const [a, b] = p;
       const ca = cur.get(a) || 0, cb = cur.get(b) || 0;
       const lead = ca > cb + 0.005 ? a : cb > ca + 0.005 ? b : null;
-      const row = m => `<span class="tk-r"><span class="tk-n ${tone(m)}">${esc(m)}</span><span class="tk-s${lead && lead !== m ? ' trail' : ''}" data-tk="${esc(m)}">${f2(cur.get(m) || 0)}</span><span class="tk-p">${proj.has(m) && !done ? f1(proj.get(m)) : ''}</span></span>`;
-      return `<button type="button" class="tk-t${p === order[0] && mineP ? ' mine' : ''}${on ? ' on' : ''}" data-fd-scope="${esc(key)}" aria-pressed="${on}" aria-label="${esc(a)} vs ${esc(b)}">${row(a)}${row(b)}${livePlayers.has(a) || livePlayers.has(b) ? '<i class="tk-live" aria-hidden="true"></i>' : ''}</button>`;
+      const row = m => `<span class="tk-r"><span class="tk-n ${tone(m)}">${esc(m)}</span><span class="tk-s${lead && lead !== m ? ' trail' : ''}" data-tk="${esc(m)}">${f2(cur.get(m) || 0)}</span></span>`;
+      return `<div class="tk-t${p === order[0] && mineP ? ' mine' : ''}" role="listitem" aria-label="${esc(a)} ${f2(ca)}, ${esc(b)} ${f2(cb)}">${row(a)}${row(b)}${livePlayers.has(a) || livePlayers.has(b) ? '<i class="tk-live" aria-hidden="true"></i>' : ''}</div>`;
     };
-    const tk = document.getElementById('fd-tk');
-    const tkLeft = tk ? tk.scrollLeft : 0;
-    const tkHtml =
-      `<div class="tk" id="fd-tk" role="group" aria-label="Whose plays">
-        <button type="button" class="tk-t all${pair ? '' : ' on'}" data-fd-scope="all" aria-pressed="${!pair}"><span class="tk-all">Everyone</span><span class="tk-sub">${done ? 'Finals' : live.length ? `${live.length} game${live.length === 1 ? '' : 's'} live` : `${order.length} matchups`}</span></button>
-        ${order.map((p, i) => tile(p, i === 0 && mineP ? 'mine' : 'm:' + p[0])).join('')}
-      </div>`;
-    // On a wide screen the ticker moves out of the band into the side column.
-    const wide = WIDE.matches;
-    document.getElementById('fd-opts').innerHTML = `
-        <div class="seg" role="group" aria-label="Which plays">${btn('filter', 'big', 'Big plays', filter === 'big')}${btn('filter', 'all', 'All', filter === 'all')}</div>
-        <div class="seg" role="group" aria-label="Row detail">${btn('view', 'detailed', 'Detailed', view === 'detailed')}${btn('view', 'compact', 'Compact', view === 'compact')}</div>`;
-    document.getElementById('fd-band').innerHTML = wide ? '' : tkHtml;
-    if (!wide) document.getElementById('fd-tk').scrollLeft = tkLeft;
-    // Whose score moved since the last poll: their ticker number flashes gold.
+    fx = { order, picked, cur, proj, done, mineP, tone, me, opp };
+    const bandEl = document.getElementById('fd-band');
+    const bandHtml = `<button type="button" class="fd-filter${picked.length || filter === 'big' ? ' on' : ''}" id="fd-filter" aria-haspopup="dialog" aria-expanded="${!!document.getElementById('ff-panel')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.6"/><circle cx="8" cy="17" r="2.6"/></svg><span>Filter</span></button>
+        <div class="tk" id="fd-tk" role="list" aria-label="Scores">${(picked.length ? picked : order).map(tile).join('')}</div>`;
+    // Only when something changed, so the button keeps focus between polls.
+    if (bandEl.dataset.h !== bandHtml) { bandEl.innerHTML = bandHtml; bandEl.dataset.h = bandHtml; }
+    // Whose score moved since the last poll: their tile's number flashes gold.
     managers.forEach(m => {
       const was = prevCur.get(m), now = cur.get(m) || 0;
       if (was != null && Math.abs(was - now) >= 0.005) document.querySelectorAll(`.tk [data-tk="${CSS.escape(m)}"]`).forEach(el => el.classList.add('bump'));
       prevCur.set(m, now);
     });
+    drawFilter();
+    drawKickoffs();
     renderAsk();
-    renderSide(pair, me, opp, tone, wide ? tkHtml : '', order.length);
+    renderSide(sel, me, opp, tone);
     yourMatchup(me, opp, cur, proj, done, st, live);
 
     // ----- The list -----
     if (game && !games.some(g => g.key === game) && !events.some(e => gameKey(e.tm, e.op) === game)) game = null;
     let list = events.filter(e => !e.undo);
-    if (pair) list = list.filter(e => pair.includes(e.m));
+    if (sel) list = list.filter(e => sel.has(e.m));
     if (game) list = list.filter(e => gameKey(e.tm, e.op) === game);
     // Big plays are real plays worth 5 points or more: a lineup change or other
     // projection note (k 'p') is never one, however far it moves the projection.
@@ -746,17 +733,17 @@
     }
     // Before kickoff the week is lineup moves and projection notes, which Big
     // plays leaves out: the empty line offers them.
-    const notes = events.filter(e => e.k === 'p' && (!pair || pair.includes(e.m))).length;
+    const notes = events.filter(e => e.k === 'p' && (!sel || sel.has(e.m))).length;
     const empty = !events.length ? (done ? `No plays were saved for Week ${week}.` : 'Scoring plays show up here once games kick off.')
       : game ? 'Nothing from this game here yet.'
-      : filter === 'big' ? (pair ? 'No big plays in this matchup yet.' : 'No big plays yet.')
+      : filter === 'big' ? (sel ? `No big plays in ${picked.length > 1 ? 'these matchups' : 'this matchup'} yet.` : 'No big plays yet.')
         + (notes ? `<br><button type="button" class="fd-link" data-fd-all>See ${notes} lineup and projection note${notes === 1 ? '' : 's'}</button>` : '')
-      : 'Nothing has scored in this matchup yet.';
+      : `Nothing has scored in ${picked.length > 1 ? 'these matchups' : 'this matchup'} yet.`;
 
-    // A finished week: its five biggest plays (in the matchup picked in the
-    // ticker) above the list.
+    // A finished week: its five biggest plays (in the matchups picked in
+    // Filter) above the list.
     const sumEl = document.getElementById('fd-sum');
-    const top = done ? events.filter(e => e.k !== 'p' && !e.undo && !e.over && (!pair || pair.includes(e.m)))
+    const top = done ? events.filter(e => e.k !== 'p' && !e.undo && !e.over && (!sel || sel.has(e.m)))
       .sort((a, b) => Math.abs(b.d) - Math.abs(a.d)).slice(0, 5) : [];
     const swRow = e => {
       const whose = e.m === me ? 'mine' : opp && e.m === opp ? 'opp' : '';
@@ -776,8 +763,8 @@
     // New rows land at the top. Scrolled down into the list, the row you
     // were reading stays where it is on screen instead of being pushed down.
     const listEl = document.getElementById('fd-list');
-    const bandEl = document.getElementById('fd-band');
-    const band = bandEl.getBoundingClientRect().bottom;
+    // The band scrolls away with the page: past it, the screen's top edge.
+    const band = Math.max(0, bandEl.getBoundingClientRect().bottom);
     // Find the row being read through its day first, so days far off screen
     // (skipped by content-visibility) aren't laid out just to be measured.
     const dayAt = [...listEl.querySelectorAll('.fd-dg')].find(d => d.getBoundingClientRect().bottom > band);
@@ -793,8 +780,6 @@
     // The newest play you've seen on the live week, for the tab bar's count (nav.js).
     if (loaded && !done && maxId) { try { localStorage.setItem('rl-feed-seen', JSON.stringify({ id: maxId, week })); } catch (e) {} }
     seen = maxId;
-    document.documentElement.style.setProperty('--band-h', bandEl.offsetHeight + 'px');
-    markStuck();
   }
 
   // Scorer, opponent and median, each with Now and Proj. The scorer's
@@ -811,19 +796,19 @@
       ${med ? `<span class="nm">Median</span>${step(e.mca, e.mcb, 'soft')}<span></span>${step(e.ma, e.mb, 'soft')}` : ''}</div>`;
   }
 
-  // Live now: the games in progress, then today's finals and the kickoffs
-  // still to come. On a matchup, the same strip counting only its starters:
-  // its games, its players in them, its starters per kickoff. On a wide
-  // screen the same tiles stack beside the list.
-  function renderSide(pair, me, opp, tone, tkHtml, nMatchups) {
+  // Live now: the games in progress, then today's finals. With matchups
+  // picked, the same strip counting only their starters: their games and
+  // their players in them. On a wide screen the same tiles stack beside the
+  // list. Kickoffs still to come are the kickoffs sheet.
+  function renderSide(sel, me, opp, tone) {
     const side = document.getElementById('fd-side');
     const strip = document.getElementById('fd-lns');
     const left = strip ? strip.scrollLeft : 0;
     const games = board?.games || [];
-    const inScope = g => !pair || (g.players || []).some(p => pair.includes(p.m));
+    const inScope = g => !sel || (g.players || []).some(p => sel.has(p.m));
     const ours = g => (g.players || []).filter(p => p.m === me || (opp && p.m === opp)).length;
     const live = games.filter(g => g.state === 'in' && inScope(g)).sort((x, y) => ours(y) - ours(x) || y.players.length - x.players.length);
-    const scoped = g => g.players.filter(p => !pair || pair.includes(p.m)).sort((x, y) => (y.m === me) - (x.m === me) || (y.m === opp) - (x.m === opp) || y.pts - x.pts);
+    const scoped = g => g.players.filter(p => !sel || sel.has(p.m)).sort((x, y) => (y.m === me) - (x.m === me) || (y.m === opp) - (x.m === opp) || y.pts - x.pts);
     const nLive = live.reduce((s, g) => s + scoped(g).length, 0);
     const clockOf = g => g.q === 2 && g.clk === '0:00' ? 'Half' : (g.q > 4 ? 'OT' : 'Q' + g.q) + ' ' + g.clk;
     const tileOf = g => {
@@ -844,40 +829,119 @@
       const ymd = ms => new Date(ms).toLocaleDateString('en-US', { timeZone: ET });
       const today = ymd(Date.now());
       const done = games.filter(g => g.state === 'post' && ymd(Date.parse(g.ko)) === today && inScope(g));
-      // Starters still to play per game (on a matchup, only its own), then the
-      // games grouped by kickoff, each group led by its starter total.
-      const mgrs = g => (g.ms || []).filter(m => !pair || pair.includes(m));
-      const starters = g => mgrs(g).length || (pair ? 0 : g.count || 0);
-      const later = games.filter(g => g.state === 'pre' && starters(g)).sort((x, y) => Date.parse(x.ko) - Date.parse(y.ko) || starters(y) - starters(x));
-      const preTile = g => {
-        const by = new Map();
-        mgrs(g).forEach(m => by.set(m, (by.get(m) || 0) + 1));
-        const own = [...by].sort((x, y) => (y[0] === me) - (x[0] === me) || (y[0] === opp) - (x[0] === opp) || y[1] - x[1]);
-        const n = starters(g);
-        // Everyone in the game, one monogram each; more than one starter puts
-        // the count on the ring (audit follow-up, mockup B).
-        const rings = own.map(([m, c]) => `<span class="own-r" role="img" aria-label="${esc(m)}, ${c} starter${c === 1 ? '' : 's'}" title="${esc(m)}: ${c} starter${c === 1 ? '' : 's'}"><span class="pl-m ${tone(m)}">${esc(monogram(m))}</span>${c > 1 ? `<sup class="${tone(m)}">${c}</sup>` : ''}</span>`).join('');
-        const [a, h] = g.key.split('-');
-        return `<div class="gt pre"><div class="gt-top"><span>${fdTime(Date.parse(g.ko))}</span><em>${n} starter${n === 1 ? '' : 's'}</em></div>
-          <div class="gt-sc"><span class="gt-tm">${esc(a)}</span><span class="gt-tm">${esc(h)}</span></div><div class="gt-pl own">${rings}</div></div>`;
-      };
-      const slots = new Map();
-      later.forEach(g => { const k = Date.parse(g.ko); if (!slots.has(k)) slots.set(k, []); slots.get(k).push(g); });
-      const laterHtml = [...slots].map(([ko, list]) => {
-        const n = list.reduce((s, g) => s + starters(g), 0);
-        return `<div class="ko"><div><div class="ko-d">${fdDay(ko).slice(0, 3)}</div><div class="ko-t">${fdTime(ko)}</div></div><div><div class="ko-n">${n}</div><div class="ko-l">starter${n === 1 ? '' : 's'}</div></div><div class="ko-g">${list.length} game${list.length === 1 ? '' : 's'}</div></div>${list.map(preTile).join('')}`;
-      }).join('');
-      const nLater = later.reduce((s, g) => s + starters(g), 0);
-      const head = live.length ? 'Live now' : done.length ? 'Today' : 'Up next';
-      const sub = live.length ? `${live.length} game${live.length === 1 ? '' : 's'} · ${nLive} starter${nLive === 1 ? '' : 's'}` : done.length ? `${done.length} final` : later.length ? `${later.length} game${later.length === 1 ? '' : 's'} · ${nLater} starter${nLater === 1 ? '' : 's'}` : '';
-      if (live.length || done.length || laterHtml) html = `<div class="ln-h"><span class="ln-cap">${head}</span><span class="ln-sub">${sub}</span></div>
-        <div class="ln-strip" id="fd-lns">${live.map(tileOf).join('')}${done.map(tileOf).join('')}${laterHtml}</div>`;
+      const head = live.length ? 'Live now' : 'Today';
+      const sub = live.length ? `${live.length} game${live.length === 1 ? '' : 's'} · ${nLive} starter${nLive === 1 ? '' : 's'}` : `${done.length} final`;
+      if (live.length || done.length) html = `<div class="ln-h"><span class="ln-cap">${head}</span><span class="ln-sub">${sub}</span></div>
+        <div class="ln-strip" id="fd-lns">${live.map(tileOf).join('')}${done.map(tileOf).join('')}</div>`;
     }
-    if (tkHtml) html = `<div class="ln-h"><span class="ln-cap">Scores</span><span class="ln-sub">${nMatchups} matchups</span></div>${tkHtml}` + (html ? `<div class="fd-live">${html}</div>` : '');
     side.innerHTML = html;
     document.getElementById('fd-grid').classList.toggle('has-side', !!html);
     const s = document.getElementById('fd-lns');
     if (s) s.scrollLeft = left;
+  }
+
+  // ---------- Filter (Feed scope canvas, C3b) ----------
+  // Which matchups (Everyone, or any number of them), Big plays / All and
+  // Detailed / Compact, behind one button. Changes show behind the panel
+  // as they're made. A bottom sheet on a phone, a menu under the button
+  // from 720px.
+  const FF_WIDE = matchMedia('(min-width: 720px)');
+  function filterHtml() {
+    if (!fx) return '';
+    const { order, picked, cur, proj, done, tone } = fx;
+    const btn = (attr, k, label, on) => `<button type="button"${on ? ' class="on"' : ''} data-fd-${attr}="${k}" aria-pressed="${on}">${label}</button>`;
+    const box = '<i class="ff-box" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></svg></i>';
+    const row = p => {
+      const [a, b] = p, on = picked.includes(p);
+      const ca = cur.get(a) || 0, cb = cur.get(b) || 0;
+      const lead = ca > cb + 0.005 ? a : cb > ca + 0.005 ? b : null;
+      const line = m => `<span class="tk-n ${tone(m)}">${esc(m)}</span><span class="tk-s${lead && lead !== m ? ' trail' : ''}">${f2(cur.get(m) || 0)}</span><span class="tk-p">${proj.has(m) && !done ? f1(proj.get(m)) : ''}</span>`;
+      return `<button type="button" class="ff-row${on ? ' on' : ''}" data-ff-pick="${esc(a)}" role="checkbox" aria-checked="${on}" aria-label="${esc(a)} vs ${esc(b)}"><span class="ff-g">${line(a)}${line(b)}</span>${box}</button>`;
+    };
+    return `<div class="wk-sheet-label">Matchups</div>
+      <div class="ff-list">
+        <button type="button" class="ff-row${picked.length ? '' : ' on'}" data-ff-all role="checkbox" aria-checked="${!picked.length}"><span class="ff-all">Everyone</span>${box}</button>
+        ${order.map(row).join('')}
+      </div>
+      <div class="ff-opts">
+        <div><div class="wk-sheet-label">Plays</div><div class="seg" role="group" aria-label="Which plays">${btn('filter', 'big', 'Big plays', filter === 'big')}${btn('filter', 'all', 'All', filter === 'all')}</div></div>
+        <div><div class="wk-sheet-label">Rows</div><div class="seg" role="group" aria-label="Row detail">${btn('view', 'detailed', 'Detailed', view === 'detailed')}${btn('view', 'compact', 'Compact', view === 'compact')}</div></div>
+      </div>`;
+  }
+  function drawFilter() {
+    const body = document.getElementById('ff-body');
+    if (!body) return;
+    const html = filterHtml();
+    if (body.dataset.h !== html) { body.innerHTML = html; body.dataset.h = html; }
+  }
+  function closeFilter() {
+    document.getElementById('ff-panel')?.remove();
+    document.getElementById('ff-scrim')?.remove();
+    document.getElementById('fd-filter')?.setAttribute('aria-expanded', 'false');
+  }
+  function openFilter() {
+    if (document.getElementById('ff-panel')) { closeFilter(); return; }
+    const btn = document.getElementById('fd-filter');
+    if (FF_WIDE.matches) {
+      document.getElementById('ff-host').innerHTML = `<div class="ff-pop" id="ff-panel" role="dialog" aria-label="Filter" style="top:${btn.offsetTop + btn.offsetHeight + 6}px"><div id="ff-body"></div></div>`;
+    } else {
+      document.body.insertAdjacentHTML('beforeend', `<div class="scrim" id="ff-scrim"></div>
+        <div class="sheet ff-sheet" id="ff-panel" role="dialog" aria-modal="true" aria-label="Filter">
+          <div class="sheet-grab" data-grab><span></span><button type="button" class="wk-done" data-ff-close>Done</button></div>
+          <div class="sheet-body"><div id="ff-body"></div></div></div>`);
+      document.getElementById('ff-scrim').addEventListener('click', closeFilter);
+    }
+    btn.setAttribute('aria-expanded', 'true');
+    drawFilter();
+  }
+  // The matchups to show, saved the way `scope` reads them back.
+  function setPicked(list) {
+    scope = !list.length ? 'all'
+      : list.length === 1 && fx.mineP && list[0] === fx.order[0] ? 'mine'
+      : 'm:' + list.map(p => p[0]).join('|');
+    game = null;
+    try { localStorage.setItem('feedScope', scope); } catch (err) {}
+  }
+
+  // ---------- The kickoffs sheet ----------
+  // One line per kickoff time this week, finished ones too: when, the game
+  // (or how many), and your and your opponent's starters in it.
+  function kickoffsHtml() {
+    const games = (board?.games || []).slice().sort((x, y) => Date.parse(x.ko) - Date.parse(y.ko));
+    const me = fx?.me, opp = fx?.opp;
+    const has = (g, m) => !m ? 0 : g.state === 'pre' ? (g.ms || []).filter(x => x === m).length : (g.players || []).filter(p => p.m === m).length;
+    const tot = g => g.state === 'pre' ? ((g.ms || []).length || g.count || 0) : (g.players || []).length;
+    const slots = new Map();
+    games.forEach(g => { const k = Date.parse(g.ko); if (!slots.has(k)) slots.set(k, []); slots.get(k).push(g); });
+    // A game still to come is listed by its two teams (the board doesn't say who's at home).
+    const one = g => g.state === 'pre' ? (g.teams || g.key.split('-')).join(' vs ') : `${g.teams[0]} ${g.score[0]}, ${g.teams[1]} ${g.score[1]}`;
+    return [...slots].map(([ko, list]) => {
+      const live = list.some(g => g.state === 'in'), over = list.every(g => g.state === 'post');
+      const when = `${fdDay(ko).slice(0, 3)} ${over ? 'final' : live ? 'live' : fdTime(ko)}`;
+      const what = list.length === 1 ? one(list[0]) : list.length === 2 && list.every(g => g.state === 'pre') ? list.map(one).join(', ') : `${list.length} games`;
+      const sum = f => list.reduce((t, g) => t + f(g), 0);
+      const mine = sum(g => has(g, me)), theirs = sum(g => has(g, opp)), n = sum(tot);
+      const who = [mine ? `<b class="mc">You ${mine}</b>` : '', theirs ? `<b class="wt">${esc(opp)} ${theirs}</b>` : ''].filter(Boolean).join(' ');
+      return `<div class="kk-row"><span class="kk-w">${when}</span><span class="kk-g">${esc(what)}</span><span class="kk-c">${who ? `${who} of ${n}` : `${n} starter${n === 1 ? '' : 's'}`}</span></div>`;
+    }).join('');
+  }
+  function drawKickoffs() {
+    const box = document.getElementById('ko-rows');
+    if (!box) return;
+    const html = kickoffsHtml();
+    if (box.dataset.h !== html) { box.innerHTML = html; box.dataset.h = html; }
+  }
+  function openKickoffs() {
+    if (document.getElementById('ko-sheet')) return;
+    document.body.insertAdjacentHTML('beforeend', `<div class="scrim" id="ko-scrim"></div>
+      <div class="sheet" id="ko-sheet" role="dialog" aria-modal="true" aria-label="Week ${week} kickoffs">
+        <div class="sheet-grab" data-grab><span></span><button type="button" class="wk-done" data-ko-close>Done</button></div>
+        <div class="sheet-head" data-grab><div class="wk-sheet-label">Week ${week} kickoffs</div></div>
+        <div class="sheet-body"><div id="ko-rows"></div></div></div>`);
+    const close = () => { document.getElementById('ko-sheet')?.remove(); document.getElementById('ko-scrim')?.remove(); };
+    document.getElementById('ko-scrim').addEventListener('click', close);
+    document.getElementById('ko-sheet').addEventListener('click', e => { if (e.target.closest('[data-ko-close]')) close(); });
+    drawKickoffs();
   }
 
   // The ask: shown until a team is picked, or until its ✕ is tapped.
@@ -898,18 +962,7 @@
     });
   }
 
-  const onBand = e => {
-    const s = e.target.closest('[data-fd-scope]'), f = e.target.closest('[data-fd-filter]'), v = e.target.closest('[data-fd-view]');
-    if (s) { scope = s.dataset.fdScope; game = null; try { localStorage.setItem('feedScope', scope); } catch (err) {} }
-    if (f) { filter = f.dataset.fdFilter; try { localStorage.setItem('feedFilter', filter); } catch (err) {} }
-    if (v) { view = v.dataset.fdView; try { localStorage.setItem('feedView', view); } catch (err) {} }
-    if (s || f || v) { seen = 0; render(); }
-  };
-  document.getElementById('fd-band').addEventListener('click', onBand);
-  document.getElementById('fd-opts').addEventListener('click', onBand);
   document.getElementById('fd-side').addEventListener('click', e => {
-    const sc = e.target.closest('[data-fd-scope]');
-    if (sc) { scope = sc.dataset.fdScope; game = null; try { localStorage.setItem('feedScope', scope); } catch (err) {} seen = 0; render(); return; }
     const g = e.target.closest('[data-fd-game]');
     if (!g) return;
     game = game === g.dataset.fdGame ? null : g.dataset.fdGame;
@@ -926,22 +979,43 @@
   });
   document.getElementById('wk-chip').addEventListener('click', openWeeks);
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-fd-live]') && liveWeek) showWeek(liveWeek);
+    const t = e.target;
+    if (t.closest('[data-fd-live]') && liveWeek) showWeek(liveWeek);
+    if (t.closest('[data-fd-ko]')) openKickoffs();
+    if (t.closest('#fd-filter')) { openFilter(); return; }
+    // Read where the tap landed before anything is redrawn under it.
+    if (!t.closest('#ff-panel')) { if (document.querySelector('.ff-pop')) closeFilter(); return; }
+    if (t.closest('[data-ff-close]')) { closeFilter(); return; }
+    const all = t.closest('[data-ff-all]'), pk = t.closest('[data-ff-pick]'), f = t.closest('[data-fd-filter]'), v = t.closest('[data-fd-view]');
+    if (all) setPicked([]);
+    if (pk && fx) {
+      // Unticking the last one is Everyone again.
+      const p = fx.order.find(x => x[0] === pk.dataset.ffPick);
+      if (p) setPicked(fx.order.filter(x => (x === p) !== fx.picked.includes(x)));
+    }
+    if (f) { filter = f.dataset.fdFilter; try { localStorage.setItem('feedFilter', filter); } catch (err) {} }
+    if (v) { view = v.dataset.fdView; try { localStorage.setItem('feedView', view); } catch (err) {} }
+    if (all || pk || f || v) { seen = 0; render(); }
   });
-  addEventListener('keydown', e => { if (e.key === 'Escape') document.getElementById('wk-scrim')?.click(); });
+  addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    document.getElementById('wk-scrim')?.click();
+    document.getElementById('ko-scrim')?.click();
+    closeFilter();
+  });
+  // A sheet doesn't turn into a menu (or back) when the window is resized: it closes.
+  FF_WIDE.addEventListener('change', closeFilter);
   addEventListener('rl-me', render);
   addEventListener('rl-settings', render);
 
-  // The band's shadow and frost show only once it's pinned over the list.
-  const bandEl = document.getElementById('fd-band');
-  function markStuck() {
+  // The nav bar's height, for where the side column pins on a wide screen.
+  function markNav() {
     const bar = document.querySelector('.nav-bar');
     if (bar) document.documentElement.style.setProperty('--nav-h', bar.offsetHeight + 'px');
-    const top = parseFloat(getComputedStyle(bandEl).top) || 0;
-    bandEl.classList.toggle('stuck', window.scrollY > 0 && bandEl.getBoundingClientRect().top <= top + 0.5);
   }
-  addEventListener('scroll', markStuck, { passive: true });
-  addEventListener('resize', () => { document.documentElement.style.setProperty('--band-h', bandEl.offsetHeight + 'px'); markStuck(); });
+  addEventListener('scroll', markNav, { passive: true });
+  addEventListener('resize', markNav);
+  markNav();
 
   // Background tabs don't poll; coming back refreshes right away if stale.
   renderAsk();
