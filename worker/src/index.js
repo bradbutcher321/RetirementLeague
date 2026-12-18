@@ -68,7 +68,7 @@
  */
 import { buildDashboard } from "./dashboard.js";
 import { recordHit } from "./analytics.js";
-import { publish as publishParlay, tick as parlayTick, tickDue as parlayTickDue, withLive } from "./parlayData.js";
+import { checkSacko, publish as publishParlay, tick as parlayTick, tickDue as parlayTickDue, withLive } from "./parlayData.js";
 import { enterParlay, getParlayWeek } from "./parlayEntry.js";
 import { getMedianHistory, recordMedianSnapshot } from "./medianHistory.js";
 import { checkLegReminders, checkPushEvents, recent, subscribe, unsubscribe } from "./push.js";
@@ -86,7 +86,7 @@ import { POLL_ROUTES, sendScheduledPushes } from "./league.js";
 import { SANTA_ROUTES, checkSantaDeadlines, checkSantaHype, checkSantaReminder, checkSantaRoast } from "./santa.js";
 import { ROSTER_ROUTES } from "./roster.js";
 import { runHealthCheck } from "./healthCheck.js";
-import { checkIdiot, idiotGet, idiotVote } from "./idiot.js";
+import { checkIdiot, finishedWeek, idiotGet, idiotVote } from "./idiot.js";
 import { BET_ROUTES, settleBets } from "./bets.js";
 
 const PUSH_ROUTES = { "/push/subscribe": subscribe, "/push/unsubscribe": unsubscribe };
@@ -415,6 +415,9 @@ export default {
           checkSantaDeadlines(env),
           sendScheduledPushes(env),
           checkIdiot(env, dashboard, (w) => pastWeekDashboard(env, w)),
+          // The weekly Sacko from the finished week's scores (parlayData.js).
+          finishedWeek(env, dashboard, (w) => pastWeekDashboard(env, w)).then((fin) => checkSacko(env, fin))
+            .catch((err) => console.error("Sacko check failed:", err)),
           settleBets(env, dashboard, (w) => pastWeekDashboard(env, w)),
           feed,
         ]);

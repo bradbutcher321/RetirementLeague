@@ -1367,6 +1367,8 @@
   @media (max-width: 380px){ .santa-r{ width: 140px; } .santa-slot{ width: 64px; } .santa-h{ font-size: 1.6rem; } }
   @media (prefers-reduced-motion: reduce){ .santa-tk::after, .santa-snow, .santa-slot img{ animation: none; } .santa-ss{ display: none; } }
   .notice-stack{ display: grid; gap: 10px; }
+  .notice-end{ display: inline-flex; align-items: center; gap: 10px; }
+  .notice-end .st-x{ align-self: center; }
   .notice-chip{ font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.03em; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--lead-line); color: var(--gold); background: var(--lead-tint); white-space: nowrap; }
   .notice-box{ padding: 12px 14px; font-size: 0.92rem; line-height: 1.4; }
   .recap-card{

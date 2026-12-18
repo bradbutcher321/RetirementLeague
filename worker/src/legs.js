@@ -55,7 +55,7 @@
 import { sessionManager } from "./auth.js";
 import { cached } from "./cache.js";
 import { isCommissioner, logAction } from "./roles.js";
-import { syncLegs } from "./parlayData.js";
+import { autoSacko, syncLegs } from "./parlayData.js";
 
 const ODDS_API = "https://api.the-odds-api.com/v4/sports";
 const BOOKS = ["hardrockbet_fl", "hardrockbet"];
@@ -199,6 +199,8 @@ async function weekLegs(env, wk, win) {
   const m = meta.results[0];
   out.meta = m && (!m.gametime || m.gametime >= since)
     ? { sacko: m.sacko || "", final_odds: m.final_odds, final_payout: m.final_payout } : { sacko: "", final_odds: null, final_payout: null };
+  // No Sacko saved yet: the one worked out from last week's scores.
+  if (!out.meta.sacko) out.meta.sacko = (await autoSacko(env, wk.year, wk.week).catch(() => null)) || "";
   return out;
 }
 const lockKey = (wk) => `legs:locked:${wk.year}:${wk.week}`;

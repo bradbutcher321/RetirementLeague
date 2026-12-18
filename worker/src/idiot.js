@@ -120,7 +120,7 @@ async function closeIfDue(env, v) {
 }
 
 /** The week whose games are all over, and its data: { year, week, data } or null. */
-async function finishedWeek(env, dashboard, loadWeek) {
+export async function finishedWeek(env, dashboard, loadWeek) {
   if (!dashboard || !dashboard.week || !dashboard.teams) return null;
   const year = Number(env.ESPN_YEAR);
   const done = (t) => !(t.remaining || 0) && !(t.inPlay || 0);

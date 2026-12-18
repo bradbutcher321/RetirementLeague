@@ -735,7 +735,7 @@
     const left = (parseInt(m[mine + 'Remaining'], 10) || 0) + (parseInt(m[mine + 'InPlay'], 10) || 0);
     return `${a === b ? 'Tied' : a > b ? `Up ${fmtScore(a - b)}` : `Down ${fmtScore(b - a)}`}${left ? ` with ${left} to play` : ''}.`;
   }
-  function renderPlayoffLine(el, data, t) {
+  function renderPlayoffLine(el, data, t, key) {
     const me = t.manager, seeds = seedsOf(data), seed = seeds.get(me);
     const m = (data.matchups || []).find(x => isMe(x.awayManager) || isMe(x.homeManager));
     const k = data.week - (data.regularSeasonWeeks || 0);
@@ -757,7 +757,9 @@
                 : m.bracket === 'Cons' ? (lowest.includes(seed) && k < 3 ? ' You play in the Sacko game in the last week.' : " You're clear of the Sacko.") : '';
       text = `<b>${esc(name)} vs ${esc(opp)}${score ? ':' : '.'}</b> ${score}${next}`;
     }
-    el.innerHTML = `<div class="st-line"><span class="st-mono">${esc(monogram(me))}</span><p class="st-text">${text}</p></div>`;
+    el.innerHTML = `<div class="st-line"><span class="st-mono">${esc(monogram(me))}</span><p class="st-text">${text}</p>
+      <button type="button" class="st-x" aria-label="Hide until next week">✕</button></div>`;
+    el.dataset.key = key;
     el.hidden = false;
     return true;
   }
@@ -773,12 +775,18 @@
     const past = (leagueGames || []).filter(g => g.year === year && g.week > reg);
     // One game: this week's (live) or an earlier round's (final).
     const live = (data.matchups || []).filter(m => m.bracket);
-    const gameBox = (a, sa, b, sb, on, done) => {
-      const lead = done || on ? (sa > sb ? 0 : sb > sa ? 1 : -1) : -1;
-      const row = (n, sc, i) => `<div class="bk-r${i === lead ? ' lead' : ''}${isMe(n) ? ' you' : ''}"><span class="sd">${seeds.get(n) || ''}</span><span class="bn">${esc(n)}</span>${done || on ? `<b>${fmtScore(sc)}</b>` : ''}</div>`;
+    const gameBox = (a, sa, b, sb, on, done, started = on) => {
+      const lead = done || started ? (sa > sb ? 0 : sb > sa ? 1 : -1) : -1;
+      const row = (n, sc, i) => `<div class="bk-r${i === lead ? ' lead' : ''}${isMe(n) ? ' you' : ''}"><span class="sd">${seeds.get(n) || ''}</span><span class="bn">${esc(n)}</span>${done || started ? `<b>${fmtScore(sc)}</b>` : ''}</div>`;
       return `<div class="bk-g${on ? ' on' : ''}${[a, b].some(isMe) ? ' me' : ''}">${row(a, sa, 0)}${row(b, sb, 1)}${on ? '<span class="bk-live">Live</span>' : ''}</div>`;
     };
-    const fromLive = m => gameBox(m.awayManager, parseFloat(m.awayScore) || 0, m.homeManager, parseFloat(m.homeScore) || 0, !matchupDecided(m) && (parseFloat(m.awayScore) || 0) + (parseFloat(m.homeScore) || 0) > 0, matchupDecided(m));
+    // Scores show once anyone has scored; the Live tag only while a starter
+    // is on the field (a Thursday result isn't live all weekend).
+    const fromLive = m => {
+      const a = parseFloat(m.awayScore) || 0, b = parseFloat(m.homeScore) || 0, done = matchupDecided(m);
+      const on = !done && (parseInt(m.awayInPlay, 10) || 0) + (parseInt(m.homeInPlay, 10) || 0) > 0;
+      return gameBox(m.awayManager, a, m.homeManager, b, on, done, !done && a + b > 0);
+    };
     const fromPast = g => gameBox(g.p1, g.s1, g.p2, g.s2, false, true);
     const tbd = (s, say) => `<div class="bk-g tbd"><div class="bk-r${isMe(byName(s)) ? ' you' : ''}"><span class="sd">${s}</span><span class="bn">${esc(byName(s))}</span></div><div class="bk-say">${say}</div></div>`;
     const round = (wk, type, ph) => (k === wk - reg ? live.filter(m => m.bracket === type).map(fromLive) : past.filter(g => g.week === wk && g.type === type).map(fromPast)).join('') || ph;
@@ -2555,9 +2563,11 @@
   // Every week before `week` is in league.json. It's refreshed from a hand-
   // kept Game Tracker, so it can trail the Worker by a week; anything built
   // week by week is left out rather than shown with a week missing.
+  // Every game of the week, playoffs and byes included.
+  const allWeekGames = week => (leagueGames || []).filter(g => g.year === shownYear() && g.week === week);
   const historyThrough = week => {
     if (!leagueGames) return false;
-    for (let w = 1; w < week; w++) if (!weekGames(w).length) return false;
+    for (let w = 1; w < week; w++) if (!allWeekGames(w).some(g => typeof g.s1 === 'number')) return false;
     return true;
   };
 
@@ -2660,9 +2670,11 @@
     }).join('')}</div>`;
   }
 
+  // Every score of the week, playoff, consolation and bye weeks included
+  // (they all count toward the season points prize).
   function weekScores(week) {
     const m = new Map();
-    weekGames(week).forEach(g => { m.set(g.p1, g.s1); m.set(g.p2, g.s2); });
+    allWeekGames(week).forEach(g => { m.set(g.p1, g.s1); if (g.p2) m.set(g.p2, g.s2); });
     return m;
   }
 
@@ -4011,8 +4023,9 @@
     const week = data.week || 1;
     const hasPrior = week > 1 && teams.length > 0 && teams.every(t => t.prior);
     const started = teams.some(t => (t.current || 0) > 0);
-    // A playoff week leaves the regular-season table as it ended.
-    if (isPlayoffWeek(data)) return [['through', 'Regular season']];
+    // Superlatives run through the playoffs (every playoff, consolation and
+    // bye-week score counts toward both prizes), so playoff weeks keep the
+    // same Through / live / projected modes.
     // A past week is over: before it, and after it.
     if (data.archived) {
       return [
@@ -4403,8 +4416,8 @@
     let highExtra = '';
     if (m === 'through') {
       // Who it pays and who's closest (audit X #14), not how to switch views.
-      const left = Math.max(0, (data.regularSeasonWeeks || 14) - (week - 1));
-      highExtra = `<div class="sup-note">Set in Week ${prevHigh.week}${SUP_PAY && SUP_PAY.week ? `, the score to beat for the $${SUP_PAY.week}` : ''}.${left ? ` ${left} regular-season week${left === 1 ? '' : 's'} left to beat it.` : ''}</div>`;
+      const left = Math.max(0, (data.finalWeek || data.regularSeasonWeeks || 14) - (week - 1));
+      highExtra = `<div class="sup-note">Set in Week ${prevHigh.week}${SUP_PAY && SUP_PAY.week ? `, the score to beat for the $${SUP_PAY.week}` : ''}.${left ? ` ${left} week${left === 1 ? '' : 's'} left to beat it.` : ''}</div>`;
     } else {
       const topTeams = [...teams].sort((a, b) => (m === 'proj' ? b.proj - a.proj : b.cur - a.cur)).slice(0, 3);
       const domainVals = topTeams.flatMap(r => [r.cur, r.proj]).concat(recordScore ? [recordScore] : []);
@@ -4710,11 +4723,11 @@
       el.hidden = false;
       return;
     }
-    // A playoff week says what this game means for you (audit XI #17).
-    if (t && isPlayoffWeek(data) && renderPlayoffLine(el, data, t)) return;
     const key = `${data.year || leagueYear}:${data.week}`;
     let hidden = false;
     try { hidden = localStorage.getItem(STATUS_KEY) === key; } catch (e) {}
+    // A playoff week says what this game means for you (audit XI #17).
+    if (t && !hidden && isPlayoffWeek(data) && renderPlayoffLine(el, data, t, key)) return;
     if (!hidden && renderYourWeek(el, data, t, key)) return;
     if (!t || hidden || typeof t.standing !== 'number') { el.hidden = true; el.innerHTML = ''; return; }
     // "You're 8th at 4-6, 1 game back of the playoff line, with a 38% shot at the

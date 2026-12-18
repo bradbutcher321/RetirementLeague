@@ -27,6 +27,7 @@
 import { buildPayload } from "./parlayStats.js";
 import { GRADABLE, gradeLeg, liveLeg } from "./parlayGrade.js";
 import { newCtx } from "./parlayEspn.js";
+import { getSetting, setSetting } from "./roles.js";
 
 const KV_KEY = "parlay_stats_v1";
 const PICK_FIELDS = ["sport", "bet_type", "team", "opponent", "player_prop", "line", "side", "odds", "gametime", "raw_pick"];
@@ -175,6 +176,57 @@ export async function tickDue(env, nowMs = Date.now()) {
   return null;
 }
 
+// ---------- The weekly Sacko ----------
+// Parlay week N is bought by fantasy week N's lowest scorer, every score of
+// the week counting (byes, consolation and playoff games too), but nobody
+// buys more than 3 a season: past that it falls to the next-lowest. Every
+// week of 2025 and 2026 in the picks table matches this (and
+// generate_franchise_data_d1.py compute_weekly_sackos). A tie for the low
+// is left for a commissioner to pick.
+const SACKO_CAP = 3;
+const SACKO_KEY = "sacko_auto"; // site_settings: { year, week, sacko }
+
+/** scores: [[manager, points]]; counts: { manager: Sackos already this season }. */
+export function pickSacko(scores, counts) {
+  const open = scores.filter(([m]) => (counts[m] || 0) < SACKO_CAP).sort((a, b) => a[1] - b[1]);
+  if (!open.length) return null;
+  if (open.length > 1 && Math.round(open[0][1] * 100) === Math.round(open[1][1] * 100)) return null;
+  return open[0][0];
+}
+
+/** The week's Sacko worked out from its scores, or null. */
+export async function autoSacko(env, year, week) {
+  const a = await getSetting(env, SACKO_KEY);
+  return a && a.year === year && a.week === week && a.sacko ? a.sacko : null;
+}
+
+/** From the cron, with a fantasy week whose games are all over (idiot.js
+ * finishedWeek: Monday night's live board, or the rebuilt week through
+ * Wednesday, so a Tuesday stat correction is caught). Saves who buys
+ * parlay week N, and puts it on that week's picks if they have no Sacko
+ * yet (or still have the one this put there before a correction). */
+export async function checkSacko(env, fin) {
+  if (!fin || !fin.data || !fin.year || !fin.week) return null;
+  const { year, week } = fin;
+  // A team with no lineup that week (none in the data) shows 0, not a score.
+  const scores = (fin.data.teams || []).filter((t) => t.manager && (t.current || 0) > 0).map((t) => [t.manager, t.current]);
+  if (scores.length < 2) return null;
+  const { results } = await env.PARLAY_DB.prepare(
+    "SELECT week, MAX(sacko) AS s FROM picks WHERE year = ?1 AND week < ?2 AND sacko IS NOT NULL AND sacko != '' GROUP BY week"
+  ).bind(year, week).all();
+  const counts = {};
+  for (const r of results) counts[r.s] = (counts[r.s] || 0) + 1;
+  const sacko = pickSacko(scores, counts);
+  const prev = await getSetting(env, SACKO_KEY);
+  const was = prev && prev.year === year && prev.week === week ? prev.sacko : null;
+  if (!prev || prev.year !== year || prev.week !== week || prev.sacko !== sacko) await setSetting(env, SACKO_KEY, { year, week, sacko });
+  if (!sacko) return null;
+  const r = await env.PARLAY_DB.prepare("UPDATE picks SET sacko = ?1 WHERE year = ?2 AND week = ?3 AND (sacko IS NULL OR sacko = '' OR sacko = ?4) AND sacko IS NOT ?1")
+    .bind(sacko, year, week, was).run();
+  if (r && r.meta && r.meta.changes) await publish(env, { force: true });
+  return sacko;
+}
+
 // ---------- Writes from the site ----------
 /** Which voided legs the week's final odds already account for. A
  * commissioner who saves new final odds or payout while legs are voided is
@@ -208,12 +260,15 @@ function upsert(env, year, week, player, m, row, extra = {}) {
  * is written (as Pending), so a commissioner's fix that kept the Raw Pick
  * stays; a removed leg's row is cleared only if it still holds that leg. */
 export async function syncLegs(env, wk) {
-  const [entries, have, m, names] = await Promise.all([
+  const [entries, have, found, names, auto] = await Promise.all([
     env.PARLAY_DB.prepare("SELECT * FROM leg_entries WHERE year = ?1 AND week = ?2").bind(wk.year, wk.week).all().then((r) => r.results),
     env.PARLAY_DB.prepare("SELECT player, raw_pick, game_id FROM picks WHERE year = ?1 AND week = ?2").bind(wk.year, wk.week).all().then((r) => r.results),
     meta(env, wk.year, wk.week),
     players(env),
+    autoSacko(env, wk.year, wk.week),
   ]);
+  // A week with no Sacko yet takes the one worked out from the scores.
+  const m = auto && !(found && found.sacko) ? { final_odds: null, final_payout: null, ...found, sacko: auto } : found;
   const old = Object.fromEntries(have.map((r) => [r.player, r]));
   const stmts = [];
   for (const e of entries) {
@@ -232,6 +287,7 @@ export async function syncLegs(env, wk) {
   // A week has a row for every manager, as the sheet's 12-row block did.
   const legged = new Set(entries.filter((e) => !e.removed).map((e) => e.player));
   if (stmts.length) for (const p of names) if (!old[p] && !legged.has(p)) stmts.push(upsert(env, wk.year, wk.week, p, m, {}));
+  if (stmts.length && m && m.sacko && !(found && found.sacko)) stmts.push(env.PARLAY_DB.prepare("UPDATE picks SET sacko = ?1 WHERE year = ?2 AND week = ?3 AND (sacko IS NULL OR sacko = '')").bind(m.sacko, wk.year, wk.week));
   if (stmts.length) await env.PARLAY_DB.batch(stmts);
   await publish(env, { force: stmts.length > 0 });
   return stmts.length;
@@ -288,6 +344,7 @@ export async function saveWeek(env, picks) {
   }
   if (!Object.keys(clean).length) return { status: 400, body: { error: "no_picks" } };
   const m = { sacko: String(picks.sacko || "").trim() || null, final_odds: num(picks.final_odds), final_payout: num(picks.final_payout) };
+  if (!m.sacko && !edit) m.sacko = await autoSacko(env, year, week);
   if (picks.dry_run) return { status: 200, body: { ok: true, dry_run: true, would: { ...m, rows: clean } } };
   const stmts = names.flatMap((p) => {
     const c = clean[p];

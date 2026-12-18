@@ -1257,6 +1257,9 @@
     if (get('rl-status-hidden') && Date.now() - Number(get('rl-status-hidden-at') || 0) < 6 * 864e5) {
       out.push({ id: 'status', label: 'Status line', note: 'Back next week', keys: ['rl-status-hidden', 'rl-status-hidden-at'] });
     }
+    if (get('rl-idiot-hidden') && Date.now() - Number(get('rl-idiot-hidden-at') || 0) < 6 * 864e5) {
+      out.push({ id: 'idiot', label: 'Idiot of the Week', note: 'Back with next week\'s vote', keys: ['rl-idiot-hidden', 'rl-idiot-hidden-at'] });
+    }
     if (!getMe() && (get('rl-me-ask-hidden') || get('rl-feed-me-ask-hidden'))) {
       out.push({ id: 'ask', label: 'Which team is yours?', note: 'The ask on the dashboard and the Feed', keys: ['rl-me-ask-hidden', 'rl-feed-me-ask-hidden'] });
     }
