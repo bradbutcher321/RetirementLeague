@@ -12,8 +12,10 @@
  * leaves it out unless espn_s2 is real. The email is looked at, never kept.
  * Neither cookie is stored or logged.
  *
- * OFF unless the var ESPN_LOGIN is "on". Before turning it on, check with two
- * accounts that account A's espn_s2 with account B's SWID gets "not_proven".
+ * Checked with two real accounts on 2026-12-29: each one's espn_s2 with the
+ * other's SWID comes back without the email, both ways round.
+ *
+ * OFF unless the var ESPN_LOGIN is "on" (nothing uses it until the app does).
  *
  * POST /app/connect/espn { espnS2, swid }
  *        -> { token, account, main, leagues }
