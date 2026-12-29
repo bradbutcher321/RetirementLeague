@@ -30,12 +30,39 @@
     'player points': 'Player Points', 'points': 'Player Points',
     'interceptions': 'Interceptions', 'ints': 'Interceptions',
     'coin toss': 'Coin Toss',
+    'rushing yards': 'Rushing Yards',
+    'rushing attempts': 'Rushing Attempts',
+    'pass attempts': 'Pass Attempts',
+    'pass completions': 'Pass Completions',
+    'pass + rush yards': 'Pass + Rush Yards',
+    'longest reception': 'Longest Reception',
+    'longest rush': 'Longest Rush',
+    'rebounds': 'Rebounds',
+    'assists': 'Assists',
+    'threes made': 'Threes Made',
+    'steals': 'Steals',
+    'blocks': 'Blocks',
+    'pts + reb': 'Pts + Reb',
+    'pts + ast': 'Pts + Ast',
+    'pts + reb + ast': 'Pts + Reb + Ast',
+    'reb + ast': 'Reb + Ast',
+    'steals + blocks': 'Steals + Blocks',
+    'goals': 'Goals',
+    'shots on goal': 'Shots on Goal',
+    'saves': 'Saves',
+    'shots': 'Shots',
+    'shots on target': 'Shots on Target',
+    'rush yards': 'Rushing Yards', 'rush yds': 'Rushing Yards', 'rushing yds': 'Rushing Yards', 'carries': 'Rushing Attempts',
+    'completions': 'Pass Completions', 'threes': 'Threes Made', '3pm': 'Threes Made', 'pra': 'Pts + Reb + Ast',
+    'sog': 'Shots on Goal',
   };
   const TEAM_LINE_VS = new Set(['Spread', 'Alt Spread', '1st Half Spread']);
   const VS_ONLY = new Set(['Money Line']);
   const TOTAL_VS = new Set(['Total Points', 'Total Goals', 'Total Rounds']);
   const PLAYER_OU = new Set(['Receiving Yards', 'Passing TD', 'Home Runs', 'Player Points',
-    'Interceptions', 'Total Yards', 'Receptions', 'Passing Yards']);
+    'Interceptions', 'Total Yards', 'Receptions', 'Passing Yards',
+    'Rushing Yards', 'Rushing Attempts', 'Pass Attempts', 'Pass Completions', 'Pass + Rush Yards', 'Longest Reception', 'Longest Rush', 'Rebounds', 'Assists', 'Threes Made', 'Steals',
+    'Blocks', 'Pts + Reb', 'Pts + Ast', 'Pts + Reb + Ast', 'Reb + Ast', 'Steals + Blocks', 'Goals', 'Shots on Goal', 'Saves', 'Shots', 'Shots on Target']);
   const PLAYER_ONLY = new Set(['Anytime TD', 'Coin Toss']);
 
   const RE = {
@@ -170,7 +197,25 @@
   const BET_TYPE_SPORTS = {
     'Anytime TD': ['NFL', 'NCAAF'], 'Passing TD': ['NFL', 'NCAAF'], 'Passing Yards': ['NFL', 'NCAAF'],
     'Receiving Yards': ['NFL', 'NCAAF'], 'Receptions': ['NFL', 'NCAAF'], 'Interceptions': ['NFL', 'NCAAF'],
-    'Total Yards': ['NFL', 'NCAAF'], 'Player Points': ['NBA', 'NCAAM'], 'Home Runs': ['MLB'],
+    'Total Yards': ['NFL', 'NCAAF'], 'Player Points': ['NBA', 'NCAAM', 'NHL'], 'Home Runs': ['MLB'],
+    'Rushing Yards': ['NFL', 'NCAAF'],
+    'Rushing Attempts': ['NFL', 'NCAAF'],
+    'Pass Attempts': ['NFL', 'NCAAF'],
+    'Pass Completions': ['NFL', 'NCAAF'],
+    'Pass + Rush Yards': ['NFL', 'NCAAF'],
+    'Longest Reception': ['NFL', 'NCAAF'],
+    'Longest Rush': ['NFL', 'NCAAF'],
+    'Rebounds': ['NBA', 'NCAAM'],
+    'Assists': ['NBA', 'NCAAM', 'NHL'],
+    'Threes Made': ['NBA', 'NCAAM'],
+    'Steals': ['NBA', 'NCAAM'],
+    'Blocks': ['NBA', 'NCAAM'],
+    'Pts + Reb': ['NBA', 'NCAAM'],
+    'Pts + Ast': ['NBA', 'NCAAM'],
+    'Pts + Reb + Ast': ['NBA', 'NCAAM'],
+    'Reb + Ast': ['NBA', 'NCAAM'],
+    'Steals + Blocks': ['NBA', 'NCAAM'],
+    'Goals': ['NHL'], 'Shots on Goal': ['NHL'], 'Saves': ['NHL'],
   };
   const NICKNAME_TO_FORMAL = {
     matt: 'matthew', mike: 'michael', chris: 'christopher', nick: 'nicholas', josh: 'joshua', sam: 'samuel',

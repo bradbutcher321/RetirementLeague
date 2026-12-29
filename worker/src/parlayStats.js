@@ -14,7 +14,8 @@
 const TEAM_LINE_VS = new Set(["Spread", "Alt Spread", "1st Half Spread"]);
 const VS_ONLY = new Set(["Money Line"]);
 const TOTAL_VS = new Set(["Total Points", "Total Goals", "Total Rounds"]);
-const PLAYER_OU = new Set(["Receiving Yards", "Passing TD", "Home Runs", "Player Points", "Interceptions", "Total Yards", "Receptions", "Passing Yards"]);
+const PLAYER_OU = new Set(["Receiving Yards", "Passing TD", "Home Runs", "Player Points", "Interceptions", "Total Yards", "Receptions", "Passing Yards",
+  "Rushing Yards", "Rushing Attempts", "Pass Attempts", "Pass Completions", "Pass + Rush Yards", "Longest Reception", "Longest Rush", "Rebounds", "Assists", "Threes Made", "Steals", "Blocks", "Pts + Reb", "Pts + Ast", "Pts + Reb + Ast", "Reb + Ast", "Steals + Blocks", "Goals", "Shots on Goal", "Saves", "Shots", "Shots on Target"]);
 const PLAYER_ONLY = new Set(["Anytime TD", "Coin Toss"]);
 export const SACKO_COST = 20;
 const GRADED = new Set(["Win", "Loss"]);

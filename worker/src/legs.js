@@ -31,12 +31,10 @@
  *                              be reached and there is no copy
  * GET  /legs/game?sport=&event= -> one game's other lines:
  *                              { sp: {team: {line: price}}, tot: {Over, Under} }
- * GET  /legs/props?sport=&event=&bet= -> one player bet for one game:
- *                              { odds: {player: price}, td: {2: {..}, 3: {..}} }
- *                              for Anytime TD; { lines: {player: [line, over,
- *                              under]}, alts: {player: {line: [over, under]}} }
- *                              for the over/unders. Asked when a bet type is
- *                              tapped, kept 30 minutes for everyone
+ * GET  /legs/players?sport=&event= -> every player bet on one game, by
+ *                              player: { teams, players: [{ n, t, td, s }] }
+ *                              (eventPlayers in hardrock.js). Asked when a
+ *                              game's player bets open, kept 30 minutes
  * POST /legs/lock { locked } -> a commissioner locks the week's legs for
  *                              everyone else once the bet is live (or unlocks
  *                              them); commissioners can still edit. Locking
@@ -59,7 +57,7 @@ import { sessionManager } from "./auth.js";
 import { cached } from "./cache.js";
 import { isCommissioner, logAction } from "./roles.js";
 import { autoSacko, syncLegs } from "./parlayData.js";
-import { HR_SPORTS, eventMarkets, hrBet, listEvents, propKeyFor, sportLines } from "./hardrock.js";
+import { HR_SPORTS, PROP_BETS, eventMarkets, eventPlayers, hrBet, listEvents, propKeyFor, sportLines } from "./hardrock.js";
 
 // Thursday, Eastern, when the week's legs lock on their own.
 const LOCK_HOUR = 17;
@@ -70,7 +68,9 @@ const LOCK_HOUR = 17;
 // for a typed-in leg.
 export const BET_TYPES = ["Money Line", "Spread", "Alt Spread", "1st Half Spread", "Anytime TD", "Total Points",
   "Total Goals", "Total Rounds", "Receiving Yards", "Passing TD", "Passing Yards", "Receptions", "Total Yards",
-  "Home Runs", "Player Points", "Interceptions", "Coin Toss", "Other"];
+  "Home Runs", "Player Points", "Interceptions", "Coin Toss",
+  ...new Set(Object.values(PROP_BETS).flat().filter((b) => !["Anytime TD", "Receiving Yards", "Passing TD", "Passing Yards", "Receptions", "Total Yards", "Home Runs", "Player Points", "Interceptions"].includes(b))),
+  "Other"];
 const TEAM_LINE_VS = ["Spread", "Alt Spread", "1st Half Spread"];
 const TOTAL_VS = ["Total Points", "Total Goals", "Total Rounds"];
 const PLAYER_ONLY = ["Anytime TD", "Coin Toss"];
@@ -427,35 +427,14 @@ async function getGame(request, env) {
   return { status: 200, body: got || { sp: {}, tot: {} } };
 }
 
-/** A player bet's prices from its market: Yes prices by player for a yes/no
- * bet; for an over/under, each player's main line (the first, see
- * toMarkets) as [line, over, under], and every line in alts. */
-function propPrices(market) {
-  const odds = {}, lines = {}, alts = {};
-  for (const o of market?.outcomes || []) {
-    if (!o.description) continue;
-    if (o.name === "Yes") odds[o.description] ??= o.price;
-    else if (o.point != null) ((alts[o.description] ||= {})[o.point] ||= [null, null])[o.name === "Over" ? 0 : 1] = o.price;
-  }
-  for (const [name, points] of Object.entries(alts)) {
-    const main = Object.entries(points).find(([, v]) => v[0] != null && v[1] != null);
-    if (main) lines[name] = [Number(main[0]), main[1][0], main[1][1]];
-  }
-  return { odds, lines, alts };
-}
-
-/** Hard Rock's prices for one player bet in one game, asked when someone
- * taps that bet type. */
-async function getProps(request, env) {
+/** Every player bet Hard Rock has on one game, asked when someone opens the
+ * game's player bets: see eventPlayers in hardrock.js. */
+async function getPlayers(request, env) {
   const q = await listedEvent(request, env);
-  const key = q && propKeyFor(q.bet);
-  if (!key) return { status: 400, body: { error: "bad_game" } };
-  const got = await cached(env, `legs:hrp:${q.id}:${key}`, LINES_AGE, async () => {
-    const markets = await eventMarkets(env, q.sport, q.id, [q.bet]);
-    const yes = (k) => propPrices(markets.find((m) => m.key === k)).odds;
-    return { ...propPrices(markets.find((m) => m.key === key)), ...(q.bet === "Anytime TD" ? { td: { 2: yes("player_tds_2"), 3: yes("player_tds_3") } } : {}) };
-  }).catch((err) => { console.error("Hard Rock props:", String(err)); return null; });
-  return { status: 200, body: got || { odds: {}, lines: {}, alts: {} } };
+  if (!q) return { status: 400, body: { error: "bad_game" } };
+  const got = await cached(env, `legs:hrpl:${q.id}`, LINES_AGE, () => eventPlayers(env, q.sport, q.id))
+    .catch((err) => { console.error("Hard Rock players:", String(err)); return null; });
+  return { status: 200, body: got || { teams: [], players: [], down: true } };
 }
 
 // ---------- Hard Rock's odds at lock ----------
@@ -674,6 +653,6 @@ export const LEG_ROUTES = {
   "/legs": { GET: getLegs, POST: saveLeg },
   "/legs/games": { GET: getGames },
   "/legs/game": { GET: getGame },
-  "/legs/props": { GET: getProps },
+  "/legs/players": { GET: getPlayers },
   "/legs/lock": { POST: saveLock },
 };

@@ -20,7 +20,8 @@ import { INDIVIDUAL_SPORTS, abbrevOf, eventById, findEvent, findIndividual, game
 const TEAM_LINE_VS = new Set(["Spread", "Alt Spread", "1st Half Spread"]);
 const VS_ONLY = new Set(["Money Line"]);
 const TOTAL_VS = new Set(["Total Points", "Total Goals", "Total Rounds"]);
-const PLAYER_OU = new Set(["Receiving Yards", "Passing TD", "Home Runs", "Player Points", "Interceptions", "Total Yards", "Receptions", "Passing Yards"]);
+const PLAYER_OU = new Set(["Receiving Yards", "Passing TD", "Home Runs", "Player Points", "Interceptions", "Total Yards", "Receptions", "Passing Yards",
+  "Rushing Yards", "Rushing Attempts", "Pass Attempts", "Pass Completions", "Pass + Rush Yards", "Longest Reception", "Longest Rush", "Rebounds", "Assists", "Threes Made", "Steals", "Blocks", "Pts + Reb", "Pts + Ast", "Pts + Reb + Ast", "Reb + Ast", "Steals + Blocks", "Goals", "Shots on Goal", "Saves", "Shots", "Shots on Target"]);
 const SCORE_BET_TYPES = new Set([...[...TEAM_LINE_VS].filter((b) => b !== "1st Half Spread"), ...VS_ONLY, ...TOTAL_VS]);
 const HALF_SCORE_BET_TYPES = new Set(["1st Half Spread"]);
 const PROP_BINARY = new Set(["Anytime TD"]);

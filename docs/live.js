@@ -2719,6 +2719,12 @@
     'Anytime TD': ['TD', 'TDs'], 'Passing TD': ['Pass TD', 'Pass TDs'],
     'Passing Yards': ['Pass Yd', 'Pass Yds'], 'Receiving Yards': ['Rec Yd', 'Rec Yds'], 'Total Yards': ['Yd', 'Yds'],
     'Receptions': ['Rec', 'Rec'], 'Interceptions': ['INT', 'INTs'], 'Home Runs': ['HR', 'HRs'], 'Player Points': ['Pt', 'Pts'],
+    'Rushing Yards': ['Rush Yd', 'Rush Yds'], 'Rushing Attempts': ['Carry', 'Carries'], 'Pass Attempts': ['Att', 'Att'],
+    'Pass Completions': ['Comp', 'Comp'], 'Pass + Rush Yards': ['Yd', 'Yds'], 'Longest Reception': ['Yd Long', 'Yd Long'],
+    'Longest Rush': ['Yd Long', 'Yd Long'], 'Rebounds': ['Reb', 'Reb'], 'Assists': ['Ast', 'Ast'], 'Threes Made': ['3PM', '3PM'],
+    'Steals': ['Stl', 'Stl'], 'Blocks': ['Blk', 'Blk'], 'Pts + Reb': ['P+R', 'P+R'], 'Pts + Ast': ['P+A', 'P+A'],
+    'Pts + Reb + Ast': ['PRA', 'PRA'], 'Reb + Ast': ['R+A', 'R+A'], 'Steals + Blocks': ['S+B', 'S+B'], 'Goals': ['Goal', 'Goals'],
+    'Shots on Goal': ['Shot', 'Shots'], 'Saves': ['Save', 'Saves'], 'Shots': ['Shot', 'Shots'], 'Shots on Target': ['On Target', 'On Target'],
   };
   // Mirrors parlay-results.html's own liveText -- a totals bet shows the
   // combined score (the thing actually being bet on), everything else the

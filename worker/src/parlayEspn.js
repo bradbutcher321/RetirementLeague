@@ -59,7 +59,12 @@ const NFL_TEAM_IDS = {
 };
 const BET_TYPE_SPORTS = {
   "Anytime TD": ["NFL", "NCAAF"], "Passing TD": ["NFL", "NCAAF"], "Passing Yards": ["NFL", "NCAAF"], "Receiving Yards": ["NFL", "NCAAF"],
-  Receptions: ["NFL", "NCAAF"], Interceptions: ["NFL", "NCAAF"], "Total Yards": ["NFL", "NCAAF"], "Player Points": ["NBA", "NCAAM"], "Home Runs": ["MLB"],
+  Receptions: ["NFL", "NCAAF"], Interceptions: ["NFL", "NCAAF"], "Total Yards": ["NFL", "NCAAF"], "Player Points": ["NBA", "NCAAM", "NHL"], "Home Runs": ["MLB"],
+  "Rushing Yards": ["NFL", "NCAAF"], "Rushing Attempts": ["NFL", "NCAAF"], "Pass Attempts": ["NFL", "NCAAF"], "Pass Completions": ["NFL", "NCAAF"],
+  "Pass + Rush Yards": ["NFL", "NCAAF"], "Longest Reception": ["NFL", "NCAAF"], "Longest Rush": ["NFL", "NCAAF"],
+  Rebounds: ["NBA", "NCAAM"], Assists: ["NBA", "NCAAM", "NHL"], "Threes Made": ["NBA", "NCAAM"], Steals: ["NBA", "NCAAM"], Blocks: ["NBA", "NCAAM"],
+  "Pts + Reb": ["NBA", "NCAAM"], "Pts + Ast": ["NBA", "NCAAM"], "Pts + Reb + Ast": ["NBA", "NCAAM"], "Reb + Ast": ["NBA", "NCAAM"], "Steals + Blocks": ["NBA", "NCAAM"],
+  Goals: ["NHL"], "Shots on Goal": ["NHL"], Saves: ["NHL"],
 };
 const NICKNAME_TO_FORMAL = {
   matt: "matthew", mike: "michael", chris: "christopher", nick: "nicholas", josh: "joshua", sam: "samuel", alex: "alexander", will: "william",
@@ -77,8 +82,34 @@ export const PROP_STAT_SPECS = {
   Receptions: [["REC", "receiving"]],
   Interceptions: [["INT", "passing"]],
   "Total Yards": [["YDS", "rushing"], ["YDS", "receiving"]],
-  "Player Points": [["PTS", null]],
+  // A bet two sports share lists both sports' columns: a box score only has its own.
+  // Basketball's points, or hockey's (goals + assists).
+  "Player Points": [["PTS", null], ["G", null], ["A", null]],
   "Home Runs": [["HR", "AB"]],
+  "Rushing Yards": [["YDS", "rushing"]],
+  "Rushing Attempts": [["CAR", "rushing"]],
+  // A third entry picks one number out of a split column: "23/30", "3-7".
+  "Pass Completions": [["C/ATT", "passing", 0]],
+  "Pass Attempts": [["C/ATT", "passing", 1]],
+  "Pass + Rush Yards": [["YDS", "passing"], ["YDS", "rushing"]],
+  "Longest Reception": [["LONG", "receiving"]],
+  "Longest Rush": [["LONG", "rushing"]],
+  Rebounds: [["REB", null]],
+  Assists: [["AST", null], ["A", null]],
+  "Threes Made": [["3PT", null, 0]],
+  Steals: [["STL", null]],
+  Blocks: [["BLK", null]],
+  "Pts + Reb": [["PTS", null], ["REB", null]],
+  "Pts + Ast": [["PTS", null], ["AST", null]],
+  "Pts + Reb + Ast": [["PTS", null], ["REB", null], ["AST", null]],
+  "Reb + Ast": [["REB", null], ["AST", null]],
+  "Steals + Blocks": [["STL", null], ["BLK", null]],
+  Goals: [["G", null]],
+  "Shots on Goal": [["S", null]],
+  Saves: [["SV", null]],
+  // Soccer, from the match's lineups (see rosterBlocks).
+  Shots: [["SHOT", null]],
+  "Shots on Target": [["SOG", null]],
 };
 
 export const toNum = (v) => { const n = typeof v === "number" ? v : v == null || v === "" ? NaN : Number(v); return Number.isFinite(n) ? n : null; };
@@ -339,24 +370,25 @@ export function readPropStat(block, player, betType) {
   const v = nicknameVariant(player);
   if (v) targets.add(foldName(v));
   let found = false;
-  const statValue = (g, label) => {
+  const statValue = (g, label, part) => {
     const labels = g.labels || [], idx = labels.indexOf(label);
     if (idx < 0) return null;
     for (const a of g.athletes || []) {
       if (!targets.has(foldName((a.athlete || {}).displayName || ""))) continue;
       found = true;
       const st = a.stats || [];
-      return idx < st.length ? toNum(st[idx]) : null;
+      if (idx >= st.length) return null;
+      return part == null ? toNum(st[idx]) : toNum(String(st[idx]).split(/[/-]/)[part]);
     }
     return null;
   };
   let total = 0;
-  for (const [label, hint] of PROP_STAT_SPECS[betType] || []) {
+  for (const [label, hint, part] of PROP_STAT_SPECS[betType] || []) {
     let groups = (block.statistics || []).filter((g) => (g.labels || []).includes(label));
     const hinted = groups.filter((g) => groupMatchesHint(g, hint));
     if (hinted.length) groups = hinted;
     let value = null;
-    for (const g of groups) { const x = statValue(g, label); if (x != null) { value = x; break; } }
+    for (const g of groups) { const x = statValue(g, label, part); if (x != null) { value = x; break; } }
     if (value != null) total += value;
   }
   if (!found) {
@@ -366,9 +398,24 @@ export function readPropStat(block, player, betType) {
   return [Math.round(total * 100) / 100, true];
 }
 /** Every box-score block of a summary that has the player: [[total, block], ...]. */
+/** A soccer match has no box score, only each side's lineup with every
+ * player's numbers: the same shape, from whoever started or came on. */
+const ROSTER_LABELS = ["SHOT", "SOG", "G", "A", "SV"];
+function rosterBlocks(summary) {
+  return ((summary && summary.rosters) || []).map((r) => ({
+    team: r.team,
+    statistics: [{ labels: ROSTER_LABELS, athletes: (r.roster || []).filter((a) => a.starter || a.subbedIn === true || (a.subbedIn && a.subbedIn.didSub)).map((a) => ({
+      athlete: a.athlete, stats: ROSTER_LABELS.map((l) => ((a.stats || []).find((x) => x.abbreviation === l) || {}).value ?? 0) })) }],
+  }));
+}
+/** A summary's box-score blocks, one per team. */
+export function boxBlocks(summary) {
+  const box = ((summary && summary.boxscore) || {}).players || [];
+  return box.length ? box : rosterBlocks(summary);
+}
 export function propFromSummary(summary, player, betType) {
   const out = [];
-  for (const block of ((summary && summary.boxscore) || {}).players || []) {
+  for (const block of boxBlocks(summary)) {
     const [total, found] = readPropStat(block, player, betType);
     if (found) out.push([total, block]);
   }
@@ -407,7 +454,7 @@ export async function locateProp(ctx, player, betType, sport, gametime, requireF
       fallback = { comp, teamC, oppC, total: null, found: false };
       if (!requireFinal || ((comp.status || {}).type || {}).completed) {
         const s = await fetchSummary(ctx, path, event.id);
-        const block = (((s && s.boxscore) || {}).players || []).find((b) => (b.team || {}).abbreviation === (teamC.team || {}).abbreviation);
+        const block = boxBlocks(s).find((b) => (b.team || {}).abbreviation === (teamC.team || {}).abbreviation);
         if (block) { const [total, found] = readPropStat(block, player, betType); if (found) return { comp, teamC, oppC, total, found: true }; }
       }
     }

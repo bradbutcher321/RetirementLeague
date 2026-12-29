@@ -57,6 +57,42 @@ const BET_MARKETS = {
   Interceptions: { key: "player_pass_interceptions", types: ["FT:PROPINTMULTILINE", "FT:PROPINT"] },
   "Player Points": { key: "player_points", types: ["FT:PROPPTSMULTILINE", "FT:PROPPTS"] },
   "Home Runs": { key: "batter_home_runs", types: ["FT:PROPHRMULTILINE", "FT:PROPHR"] },
+  // Football
+  "Rushing Yards": { key: "player_rush_yds", types: ["FT:PROPRSYDSMULTILINE", "FT:PROPRSYDS"] },
+  "Rushing Attempts": { key: "player_rush_attempts", types: ["FT:PROPRSATTMULTILINE", "FT:PROPRSATT"] },
+  "Pass Attempts": { key: "player_pass_attempts", types: ["FT:PROPPSATTMULTILINE", "FT:PROPPSATT"] },
+  "Pass Completions": { key: "player_pass_completions", types: ["FT:PROPPSCMPMULTILINE", "FT:PROPPSCMP"] },
+  "Pass + Rush Yards": { key: "player_pass_rush_yds", types: ["FT:PROPPSPRSYDSMULTILINE", "FT:PROPPSPRSYDS"] },
+  "Longest Reception": { key: "player_reception_longest", types: ["FT:PROPLNGREC"] },
+  "Longest Rush": { key: "player_rush_longest", types: ["FT:PROPLNGRS"] },
+  // Basketball, and hockey's assists (PROPA)
+  Rebounds: { key: "player_rebounds", types: ["FT:PROPREBMULTILINE", "FT:PROPREB"] },
+  Assists: { key: "player_assists", types: ["FT:PROPASTMULTILINE", "FT:PROPAST", "FT:PROPA"] },
+  "Threes Made": { key: "player_threes", types: ["FT:PROP3PMMULTILINE", "FT:PROP3PM"] },
+  Steals: { key: "player_steals", types: ["FT:PROPSTLMULTILINE", "FT:PROPSTL"] },
+  Blocks: { key: "player_blocks", types: ["FT:PROPBLKMULTILINE", "FT:PROPBLK"] },
+  "Pts + Reb": { key: "player_points_rebounds", types: ["FT:PROPPPRMULTILINE", "FT:PROPPPR"] },
+  "Pts + Ast": { key: "player_points_assists", types: ["FT:PROPPPAMULTILINE", "FT:PROPPPA"] },
+  "Pts + Reb + Ast": { key: "player_points_rebounds_assists", types: ["FT:PROPPPAPMULTILINE", "FT:PROPPPAP"] },
+  "Reb + Ast": { key: "player_rebounds_assists", types: ["FT:PROPAPRMULTILINE", "FT:PROPAPR"] },
+  "Steals + Blocks": { key: "player_blocks_steals", types: ["FT:PROPSPBMULTILINE", "FT:PROPSPB"] },
+  // Hockey: the main line, then the "To Record N+" ones as its other lines.
+  Goals: { key: "player_goals", types: ["FT:PROPG", ...[2, 3, 4].map((n) => `FT:PROPALTGOALS${n}`)] },
+  "Shots on Goal": { key: "player_shots_on_goal", types: ["FT:PROPS", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `FT:PROPALTSHOTS${n}`)] },
+  Saves: { key: "player_total_saves", types: ["FT:PROPSV"] },
+  // Soccer (Hard Rock takes the Over only)
+  Shots: { key: "player_shots", types: ["FT:SHOTOU"] },
+  "Shots on Target": { key: "player_shots_on_target", types: ["FT:SHOTONOU"] },
+};
+/** The player bets Hard Rock takes in each sport (none for college football
+ * or college basketball), in the order the board lists them. */
+export const PROP_BETS = {
+  NFL: ["Anytime TD", "Receiving Yards", "Receptions", "Rushing Yards", "Total Yards", "Rushing Attempts", "Passing Yards", "Passing TD",
+    "Pass Completions", "Pass Attempts", "Interceptions", "Pass + Rush Yards", "Longest Reception", "Longest Rush"],
+  NBA: ["Player Points", "Rebounds", "Assists", "Threes Made", "Pts + Reb + Ast", "Pts + Reb", "Pts + Ast", "Reb + Ast", "Steals", "Blocks", "Steals + Blocks"],
+  NHL: ["Goals", "Shots on Goal", "Assists", "Player Points", "Saves"],
+  Futbol: ["Shots on Target", "Shots"],
+  MLB: ["Home Runs"],
 };
 const GAME_LINES = ["Money Line", "Spread", "Alt Spread", "Total Points", "Total Goals", "Total Rounds"];
 export const hrBet = (bet) => GAME_LINES.includes(bet) || !!BET_MARKETS[bet];
@@ -231,4 +267,53 @@ export async function eventMarkets(env, sport, id, bets = []) {
     getJson(`${API}/java-graphql/events/${id}?${Q}&includeMarkets=true&marketTypes=${[...new Set(types)].map((t) => `${cfg.code}:${t}`).join(",")}`)]);
   if (ev.inplay) return [];
   return toMarkets(ev.markets, cfg, lad, bets);
+}
+
+/** Every player bet Hard Rock has on one game, by player:
+ * { teams: [a, b], players: [{ n, t, td, s }] } -- t is the player's team (0
+ * or 1 in teams), td his [1+, 2+, 3+] touchdown prices (football only), and
+ * s one [bet, lines, main] per over/under: lines are [line, over, under]
+ * from the lowest line up (a side Hard Rock doesn't take is null), main the
+ * index of its main line. */
+export async function eventPlayers(env, sport, id) {
+  const cfg = HR_SPORTS[sport], bets = PROP_BETS[sport] || [];
+  if (!cfg || !/^\d+$/.test(String(id))) throw new Error("bad_event");
+  if (!bets.length) return { teams: [], players: [] };
+  const types = [...new Set(bets.flatMap((b) => BET_MARKETS[b].types))].map((t) => `${cfg.code}:${t}`);
+  const [lad, ev] = await Promise.all([ladder(env), getJson(`${API}/java-graphql/events/${id}?${Q}&includeMarkets=true&marketTypes=${types.join(",")}`)]);
+  const names = String(ev.name || "").split(/\s+(?:vs\.?|@)\s+/i).map((x) => x.trim());
+  if (ev.inplay) return { teams: names, players: [] };
+  // A player's market says which side he is on: "M:A:4372" is the first team named.
+  const team = new Map();
+  for (const m of ev.markets || []) {
+    const side = /^M:([AB]):/.exec(m.subtype || ""), player = String(m.name || "").split(" - ")[0].trim();
+    if (side && player && types.includes(m.type) && !team.has(player)) team.set(player, side[1] === "A" ? 0 : 1);
+  }
+  const by = new Map();
+  const row = (n) => by.get(n) || by.set(n, { n, t: team.get(n) ?? 0, td: [null, null, null], s: [] }).get(n);
+  const markets = toMarkets(ev.markets, cfg, lad, bets);
+  for (const bet of bets) {
+    const m = markets.find((x) => x.key === BET_MARKETS[bet].key);
+    if (!m) continue;
+    if (bet === "Anytime TD") {
+      for (const o of m.outcomes) row(o.description).td[0] ??= o.price;
+      for (const k of [2, 3]) for (const o of (markets.find((x) => x.key === `player_tds_${k}`) || { outcomes: [] }).outcomes) row(o.description).td[k - 1] ??= o.price;
+      continue;
+    }
+    const lines = new Map();   // player -> point -> [point, over, under]
+    for (const o of m.outcomes) {
+      const pts = lines.get(o.description) || lines.set(o.description, new Map()).get(o.description);
+      const r = pts.get(o.point) || pts.set(o.point, [o.point, null, null]).get(o.point);
+      r[o.name === "Over" ? 1 : 2] ??= o.price;
+    }
+    for (const [n, pts] of lines) {
+      const list = [...pts.values()].sort((a, b) => a[0] - b[0]);
+      // The main line: the closest pair of prices, or with one side only, the price nearest even money.
+      const off = (r) => (r[1] != null && r[2] != null ? Math.abs(dec(r[1]) - dec(r[2])) : 100 + Math.abs(dec(r[1] ?? r[2]) - 2));
+      let main = 0;
+      list.forEach((r, i) => { if (off(r) < off(list[main])) main = i; });
+      row(n).s.push([bet, list, main]);
+    }
+  }
+  return { teams: names, players: [...by.values()] };
 }

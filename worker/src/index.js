@@ -48,7 +48,7 @@
  *                      Live page shows from them (see admin.js, roles.js).
  * GET /videos?season= -> the weekly recap videos, signed-in managers only
  *                      (see videos.js; secret VIDEO_PLAYLISTS).
- * GET/POST /legs, GET /legs/games, GET /legs/props -> Parlay Legs, each
+ * GET/POST /legs, GET /legs/games, GET /legs/players -> Parlay Legs, each
  *                      manager entering their own leg (see legs.js).
  * GET /roster?week= -> bye weeks, every roster and the week's best free
  *                      agents, for the Your Roster page (see roster.js).

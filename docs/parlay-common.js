@@ -18,13 +18,21 @@ const TOTAL_BET_TYPES = new Set(['Total Points', 'Total Goals', 'Total Rounds'])
 // The bets that grade off one player's stat line rather than a game's score
 // -- parlay_note_parser.py's PLAYER_OU plus PLAYER_ONLY.
 const PLAYER_BET_TYPES = new Set(['Receiving Yards', 'Passing TD', 'Home Runs', 'Player Points',
-  'Interceptions', 'Total Yards', 'Receptions', 'Passing Yards', 'Anytime TD', 'Coin Toss']);
+  'Interceptions', 'Total Yards', 'Receptions', 'Passing Yards', 'Anytime TD', 'Coin Toss',
+  'Rushing Yards', 'Rushing Attempts', 'Pass Attempts', 'Pass Completions', 'Pass + Rush Yards', 'Longest Reception', 'Longest Rush', 'Rebounds', 'Assists', 'Threes Made', 'Steals',
+  'Blocks', 'Pts + Reb', 'Pts + Ast', 'Pts + Reb + Ast', 'Reb + Ast', 'Steals + Blocks', 'Goals', 'Shots on Goal', 'Saves', 'Shots', 'Shots on Target']);
 const isTotalBet = p => TOTAL_BET_TYPES.has(betTypeOf(p));
 // What a live prop's running stat counts, [one, many] -- "1 TD", "0 TDs".
 const PROP_STAT_UNITS = {
   'Anytime TD': ['TD', 'TDs'], 'Passing TD': ['Pass TD', 'Pass TDs'],
   'Passing Yards': ['Pass Yd', 'Pass Yds'], 'Receiving Yards': ['Rec Yd', 'Rec Yds'], 'Total Yards': ['Yd', 'Yds'],
   'Receptions': ['Rec', 'Rec'], 'Interceptions': ['INT', 'INTs'], 'Home Runs': ['HR', 'HRs'], 'Player Points': ['Pt', 'Pts'],
+  'Rushing Yards': ['Rush Yd', 'Rush Yds'], 'Rushing Attempts': ['Carry', 'Carries'], 'Pass Attempts': ['Att', 'Att'],
+  'Pass Completions': ['Comp', 'Comp'], 'Pass + Rush Yards': ['Yd', 'Yds'], 'Longest Reception': ['Yd Long', 'Yd Long'],
+  'Longest Rush': ['Yd Long', 'Yd Long'], 'Rebounds': ['Reb', 'Reb'], 'Assists': ['Ast', 'Ast'], 'Threes Made': ['3PM', '3PM'],
+  'Steals': ['Stl', 'Stl'], 'Blocks': ['Blk', 'Blk'], 'Pts + Reb': ['P+R', 'P+R'], 'Pts + Ast': ['P+A', 'P+A'],
+  'Pts + Reb + Ast': ['PRA', 'PRA'], 'Reb + Ast': ['R+A', 'R+A'], 'Steals + Blocks': ['S+B', 'S+B'], 'Goals': ['Goal', 'Goals'],
+  'Shots on Goal': ['Shot', 'Shots'], 'Saves': ['Save', 'Saves'], 'Shots': ['Shot', 'Shots'], 'Shots on Target': ['On Target', 'On Target'],
 };
 
 // Rewrites the graded detail -- free text out of the sheet's Grade Detail
