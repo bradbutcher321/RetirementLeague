@@ -77,7 +77,6 @@ import { getDraft } from "./draft.js";
 import { feedBoard, getFeed, recordScoreEvents } from "./scoreFeed.js";
 import { cached } from "./cache.js";
 import { AUTH_ROUTES, sessionManager } from "./auth.js";
-import { APP_ROUTES } from "./espnLogin.js";
 import { LEG_ROUTES, autoLock, guardSavedWeek, mirrorSavedWeek } from "./legs.js";
 import { isCommissioner } from "./roles.js";
 import { ADMIN_ROUTES, siteInfo } from "./admin.js";
@@ -266,8 +265,8 @@ export default {
       const result = await PUSH_ROUTES[path](request, env).catch((err) => ({ status: 500, body: { error: String(err) } }));
       return jsonResponse(result.body, headers, result.status);
     }
-    if (AUTH_ROUTES[path] || APP_ROUTES[path]) {
-      const [method, route] = AUTH_ROUTES[path] || APP_ROUTES[path];
+    if (AUTH_ROUTES[path]) {
+      const [method, route] = AUTH_ROUTES[path];
       if (request.method !== method) return jsonResponse({ error: "Method not allowed" }, headers, 405);
       const result = await route(request, env).catch((err) => ({ status: 500, body: { error: String(err) } }));
       return jsonResponse(result.body, { ...headers, "Cache-Control": "no-store" }, result.status);
