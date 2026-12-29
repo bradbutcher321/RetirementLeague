@@ -8,7 +8,7 @@
  *                          notification devices, the announcement, draft date,
  *                          latest log line, the last health snapshot, today's visits
  *   health                 runs every site check now and keeps the result
- *   workflow_run { which } starts league | franchise | history | scores | sheet; parlay grades in the Worker
+ *   workflow_run { which } starts league | franchise | history | backup; parlay grades in the Worker
  *   push_info              who has notifications on, and what was sent lately
  *   push_send { title, body, to }   a push to everyone, one manager, or a list of managers (the Nudge)
  *   announce_set { text, until }  /  announce_clear
@@ -40,8 +40,7 @@ const WORKFLOWS = {
   league: ["refresh_league_data.yml", "League data refresh"],
   franchise: ["refresh_franchise_data.yml", "Franchise data refresh"],
   history: ["update_history_d1.yml", "League history update"],
-  scores: ["sync_scores_to_sheet.yml", "Scores to sheet"],
-  sheet: ["copy_parlay_to_sheet.yml", "Parlay sheet copy"],
+  backup: ["backup_databases.yml", "Database backup"],
 };
 const RUN_COOLDOWN_SECONDS = 60;
 const etDay = (ms = Date.now()) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(ms));

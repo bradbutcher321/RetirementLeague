@@ -1,0 +1,65 @@
+name: Back Up Databases
+
+# Every league database (history, parlay, sign-ins and settings, the app's)
+# is exported from Cloudflare D1, test-restored, and committed to the private
+# RetirementLeague-backups repo, whose git history keeps every night's copy.
+# The site's data used to have a second home in the league's Google Sheet;
+# this replaced it (2026-12-29). To restore: see that repo's README.
+on:
+  schedule:
+    # 5:40am US Eastern-ish, after the nightly D1 refresh (GitHub cron is
+    # UTC and best-effort) and outside every game window.
+    - cron: '40 9 * * *'
+  workflow_dispatch: # Manual button, and Commissioner > Site & Data's Run now
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup-databases
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout Code
+      uses: actions/checkout@v4
+
+    - name: Checkout Backup Repo
+      uses: actions/checkout@v4
+      with:
+        repository: bradbutcher321/RetirementLeague-backups
+        ssh-key: ${{ secrets.BACKUP_DEPLOY_KEY }}
+        path: backups
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+
+    - name: Set up Node
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+
+    - name: Export and Test-Restore Every Database
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        CLOUDFLARE_ACCOUNT_ID: f53f8e388e691eca52769f9f586713df
+      run: python tools/backup_databases.py backups/databases
+
+    - name: Commit and Push the Backup
+      working-directory: backups
+      run: |
+        git config user.name "github-actions[bot]"
+        git config user.email "github-actions[bot]@users.noreply.github.com"
+        git add databases
+        # manifest.json's time changes every night; commit only when a
+        # database did, so the history shows real changes.
+        if git diff --cached --quiet -- 'databases/*.sql'; then
+          echo "No database changed since the last backup."
+        else
+          git commit -m "Backup $(date -u +%Y-%m-%d)"
+          git push
+        fi

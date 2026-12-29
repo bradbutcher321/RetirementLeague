@@ -1,19 +1,13 @@
 """
-Writes docs/data/league.json from D1 for everything except the raw game
-log -- the D1-backed pipeline for Standings/Head to Head/Overview/Game
-Records, following the same pattern as generate_franchise_data_d1.py.
+Writes docs/data/league.json from D1 -- the pipeline for Standings/Head to
+Head/Overview/Game Records, following the same pattern as
+generate_franchise_data_d1.py.
 
-Two pieces still come from the Google Sheet, since neither has a full D1
-equivalent:
-  - games: the Game Tracker log's type/gid/median columns. ESPN's API (and
-    D1's matchups.bracket_type) only exposes 4 coarse playoff buckets --
-    NONE, WINNERS_BRACKET, WINNERS_CONSOLATION_LADDER, LOSERS_CONSOLATION_LADDER
-    -- with no way to tell a semifinal from the championship game, or a
-    5th-place game from the Sacko game. Those (Champ/3rd/5th/Sacko) are
-    tagged by hand in the sheet; see history_lib.compute_season_sacko_row's
-    docstring for the same limitation on just the Sacko game.
-  - earnings: Money Tracker (real-money dues/payouts), which has no ESPN
-    equivalent, same as franchise.json's money block.
+The game log (every game with the league's own label for it: Reg, Play,
+Champ, 3rd, 5th, Sacko, Cons, Bye) is worked out from D1 too -- see
+history_lib.derive_game_log. Earnings are the one thing ESPN has no record
+of; they come from database/money.json (money_lib.py). The league's Google
+Sheet used to supply both and was retired on 2026-12-29.
 
 Everything else -- per-season record/points/rank/playoff-appearance/champ/
 sacko, and draft order -- comes from D1's teams/matchups/draft_picks/
@@ -34,7 +28,8 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "database"))
 import history_lib as hl
 from json_out import write_if_changed  # only when the data changed (audit X #31)
-import sheets_lib as sheets  # sheet-only pieces: games, money, auth
+import money_lib
+from generate_franchise_data_d1 import compute_weekly_sackos
 
 OUTPUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "league.json")
 MEDIAN_ERA_START_YEAR = 2025
@@ -62,7 +57,7 @@ def load_d1():
     draft_picks = hl.d1_query(
         "SELECT year, round_num, round_pick, team_id FROM draft_picks WHERE round_num = 1"
     )
-    season_sackos = hl.d1_query("SELECT year, team_id, opponent_team_id FROM season_sackos")
+    season_sackos = hl.d1_query("SELECT year, team_id, week, opponent_team_id FROM season_sackos")
     league_settings = hl.d1_query("SELECT year, reg_season_count, playoff_team_count FROM league_settings")
     return teams, matchups, draft_picks, season_sackos, league_settings
 
@@ -185,10 +180,11 @@ def main():
             continue
         draft_order.setdefault(player, {})[d["year"]] = d["round_pick"]
 
-    print("Loading Google Sheet (Game Tracker + Money Tracker)...")
-    spreadsheet = sheets.authorize().open_by_key(sheets.SHEET_ID)
-    games = sheets.load_games(spreadsheet)
-    money = sheets.load_money(spreadsheet)
+    games = hl.derive_game_log(teams, matchups, season_sackos)
+    managers_by_year = {}
+    for (year, _team_id), player in team_id_to_player_by_year.items():
+        managers_by_year.setdefault(year, []).append(player)
+    money = money_lib.career_money(compute_weekly_sackos(matchups, team_id_to_player_by_year), managers_by_year)
 
     payload = {
         "generated_at": None,

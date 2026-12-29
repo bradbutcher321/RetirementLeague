@@ -1,9 +1,9 @@
 """
 Builds docs/data/rule-changes.json: a year-by-year rules timeline sourced
 from D1's league_settings and teams tables (real ESPN rule/format and
-manager-roster history, every year 2015-present) plus the Google Sheet's
-"Money Tracker" tab (actual buy-in and payout amounts per year -- there's
-no ESPN equivalent for money).
+manager-roster history, every year 2015-present) plus database/money.json
+(buy-in and payout amounts per year -- ESPN has no record of money; see
+money_lib.py).
 
 Shape:
   - "snapshots": one full rules+money+managers record per year that changed
@@ -21,14 +21,13 @@ Usage: python generate_rule_changes_data.py
 """
 import json
 import os
-import re
 import sys
 from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "database"))
 import history_lib as hl
 from json_out import write_if_changed  # only when the data changed (audit X #31)
-from sheets_lib import authorize, SHEET_ID
+import money_lib
 
 OUTPUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "rule-changes.json")
 
@@ -93,100 +92,6 @@ def load_managers_by_year():
         name = hl.ESPN_ID_TO_SHEET_NAME.get(r["owner_espn_id"], r["owner_espn_id"])
         managers_by_year.setdefault(r["year"], set()).add(name)
     return {y: sorted(names) for y, names in managers_by_year.items()}
-
-
-# --------------------------------------------------------------------------
-# Sheet money overlay (Money Tracker tab: per-player Buy In / Earnings columns)
-# --------------------------------------------------------------------------
-
-def to_float(value):
-    if value is None or value == "" or value == "-":
-        return None
-    try:
-        return float(str(value).replace(",", "").replace("$", ""))
-    except ValueError:
-        return None
-
-
-def load_money_by_year(spreadsheet):
-    """{year: {"buy_in": int, "payouts": [amounts...] descending}} from the
-    Money Tracker tab. Buy-in is the modal per-player amount that year;
-    payouts are every nonzero Earnings cell that year, largest first. This is
-    only a fallback for years the Rules tab doesn't document by category --
-    once a season has more than one payout category worth the same amount
-    (e.g. a superlative tied with a placing payout), a per-player earnings
-    total can't be split back into which category it came from."""
-    ws = spreadsheet.worksheet("Money Tracker")
-    rows = ws.get_values("A1:AB40")
-    money_by_year = {}
-    for r in rows[2:]:
-        year_cell = r[0].strip() if r else ""
-        if not year_cell.isdigit():
-            continue
-        buyins = [to_float(r[1 + i]) if 1 + i < len(r) else None for i in range(12)]
-        earnings = [to_float(r[13 + i]) if 13 + i < len(r) else None for i in range(12)]
-        nonzero_buyins = [b for b in buyins if b]
-        if not nonzero_buyins:
-            continue  # future year with no data yet
-        buy_in = int(max(set(nonzero_buyins), key=nonzero_buyins.count))
-        payouts = sorted((int(e) for e in earnings if e), reverse=True)
-        money_by_year[int(year_cell)] = {"buy_in": buy_in, "payouts": payouts}
-    return money_by_year
-
-
-# Rules-tab payout line labels -> display label. Handles the two different
-# phrasings the sheet has used for the "highest points" superlatives.
-PAYOUT_LABELS = {
-    "winner payout": "1st Place",
-    "second place payout": "2nd Place",
-    "third place payout": "3rd Place",
-    "highest points for in a week": "Highest Points (Week)",
-    "highest points for reg season": "Highest Points (Season)",
-    "highest points all season": "Highest Points (Season)",
-}
-
-
-def load_money_categories(spreadsheet):
-    """{start_year: {"buy_in": int, "categories": [{"label", "amount"}...]}}
-    from the Rules tab's "20XX-20YY Season" text blocks, which name each
-    payout (including superlative bonuses the Money Tracker tab can't
-    distinguish from a placing payout once amounts collide). Order follows
-    the sheet's own line order."""
-    ws = spreadsheet.worksheet("Rules")
-    rows = ws.get_all_values()
-    col = 2
-
-    def cell(r):
-        return r[col].strip() if len(r) > col else ""
-
-    heading_pattern = re.compile(r"(\d{4})\s*-\s*\d{4}\s*season", re.IGNORECASE)
-    line_pattern = re.compile(r"^([^:]+):\s*\$?([\d,]+)\s*$")
-    categories_by_year = {}
-    i = 0
-    while i < len(rows):
-        m = heading_pattern.search(cell(rows[i]))
-        if m:
-            start_year = int(m.group(1))
-            j = i + 1
-            while j < len(rows) and not cell(rows[j]):
-                j += 1
-            body = cell(rows[j]) if j < len(rows) else ""
-            buy_in, categories = None, []
-            for line in body.split("\n"):
-                lm = line_pattern.match(line.strip())
-                if not lm:
-                    continue
-                label, amount = lm.group(1).strip().lower(), int(lm.group(2).replace(",", ""))
-                if label == "buy-in":
-                    buy_in = amount
-                elif label in PAYOUT_LABELS:
-                    categories.append({"label": PAYOUT_LABELS[label], "amount": amount})
-            if buy_in is not None and categories:
-                categories_by_year[start_year] = {"buy_in": buy_in, "categories": categories}
-            i = j + 1
-        else:
-            i += 1
-    return categories_by_year
 
 
 def resolve_payouts(year, money_by_year, categories_by_year):
@@ -307,10 +212,8 @@ def main():
     print("Loading D1 (teams -> managers)...")
     managers_by_year = load_managers_by_year()
 
-    print("Loading Google Sheet (Money Tracker + Rules tabs)...")
-    spreadsheet = authorize().open_by_key(SHEET_ID)
-    money_by_year = load_money_by_year(spreadsheet)
-    categories_by_year = load_money_categories(spreadsheet)
+    money_by_year = money_lib.money_by_year(managers_by_year)
+    categories_by_year = money_lib.payout_rules()
 
     def full_record(year):
         rec = rule_year(year, settings_by_year[year])

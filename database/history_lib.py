@@ -385,6 +385,86 @@ def apply_final_standings(teams, matchups, season_sackos):
             t["final_standing"] = final_by_team.get(t["team_id"], t["final_standing"])
 
 
+# League History, Head to Head and Game Records list every game with the
+# league's own label for it. ESPN only gives four coarse buckets
+# (bracket_type), so the label is worked out here. Checked against all 1,036
+# games the league sheet's hand-kept Game Tracker held when the sheet was
+# retired (2015 through 2026 week 14): every label, score and weekly median
+# came out the same.
+GAME_TYPE_ORDER = ("Reg", "Cons", "Play", "Bye", "5th", "Sacko", "3rd", "Champ")
+
+
+def derive_game_log(teams, matchups, season_sackos):
+    """Every decided game since 2015, one dict per game, oldest first:
+    {year, week, type, p1, p2, s1, s2, winner, margin, gid, median}.
+
+    type is Reg (regular season), Play (a playoff game before the final),
+    Champ, 3rd (the semifinal losers, final week), 5th (the first-round
+    losers, the week after they lost), Sacko (season_sackos' game), Bye
+    (a playoff week off: p2 and s2 are None), or Cons (any other placement
+    game, which nothing rides on). A game ESPN hasn't decided is left out,
+    and a bye is held back until the rest of its week is decided. p1 is the
+    lower ESPN team id. winner is a manager's name or "TIE". gid numbers the
+    games in order. median is the middle of every score that week."""
+    import statistics
+
+    name = {(t["year"], t["team_id"]): ESPN_ID_TO_SHEET_NAME.get(t["owner_espn_id"]) for t in teams}
+    # The Sacko game is in the final week unless its row names another.
+    sacko_games = {(s["year"], frozenset((s["team_id"], s["opponent_team_id"]))): s.get("week") for s in season_sackos}
+    by_year = {}
+    for m in matchups:
+        by_year.setdefault(m["year"], []).append(m)
+
+    games = []
+    for year in sorted(by_year):
+        rows = by_year[year]
+        final_weeks = [m["week"] for m in rows if m["bracket_type"] == "WINNERS_BRACKET"]
+        final_week = max(final_weeks) if final_weeks else None
+        lost_playoff = {(m["week"], m["team_id"]) for m in rows
+                        if m["bracket_type"] == "WINNERS_BRACKET" and m["outcome"] == "L"}
+        by_week = {}
+        for m in rows:
+            by_week.setdefault(m["week"], []).append(m)
+        for week in sorted(by_week):
+            week_rows = by_week[week]
+            real = [m for m in week_rows if m["opponent_team_id"] is not None]
+            week_done = bool(real) and all(m["outcome"] is not None for m in real)
+            week_games = []
+            for m in week_rows:
+                team, opp, bracket = m["team_id"], m["opponent_team_id"], m["bracket_type"]
+                if opp is None:
+                    if week_done:
+                        week_games.append(("Bye", team, None, m["team_score"], None))
+                    continue
+                if m["outcome"] is None or team > opp:
+                    continue
+                if bracket == "NONE":
+                    gtype = "Reg"
+                elif bracket == "WINNERS_BRACKET":
+                    gtype = "Champ" if week == final_week else "Play"
+                elif bracket == "WINNERS_CONSOLATION_LADDER":
+                    both_just_lost = (week - 1, team) in lost_playoff and (week - 1, opp) in lost_playoff
+                    gtype = ("3rd" if week == final_week else "5th") if both_just_lost else "Cons"
+                else:
+                    pair = (year, frozenset((team, opp)))
+                    gtype = "Sacko" if pair in sacko_games and week == (sacko_games[pair] or final_week) else "Cons"
+                week_games.append((gtype, team, opp, m["team_score"], m["opponent_score"]))
+            scores = [s for g in week_games for s in (g[3], g[4]) if s is not None]
+            median = round(statistics.median(scores), 2) if scores else None
+            week_games.sort(key=lambda g: (GAME_TYPE_ORDER.index(g[0]), g[1]))
+            for gtype, team, opp, s1, s2 in week_games:
+                p1, p2 = name.get((year, team)), name.get((year, opp)) if opp is not None else None
+                if p1 is None or (opp is not None and p2 is None):
+                    continue
+                winner = p1 if s2 is None or s1 > s2 else p2 if s2 > s1 else "TIE"
+                games.append({
+                    "year": year, "week": week, "type": gtype, "p1": p1, "p2": p2, "s1": s1, "s2": s2,
+                    "winner": winner, "margin": 0 if s2 is None else round(abs(s1 - s2), 2),
+                    "gid": len(games) + 1, "median": median,
+                })
+    return games
+
+
 def sql_value(v):
     if v is None:
         return "NULL"
@@ -468,8 +548,8 @@ def run_d1_sql(statements, label, db_name=None, attempts=1):
     wrangler output on failure. This is the write counterpart to d1_query()
     below, and is shared by every script that writes to D1 directly
     (update_history_d1.py, refresh_league_settings.py,
-    backfill_draft_positions.py, import_season_sackos.py,
-    parlay_to_sheet.py) instead of each re-implementing the same
+    backfill_draft_positions.py, import_season_sackos.py)
+    instead of each re-implementing the same
     temp-file/subprocess/error-handling around wrangler. Output is
     ascii-encoded defensively on failure -- wrangler output has crashed a
     plain print() on Windows consoles before with a non-ascii character.

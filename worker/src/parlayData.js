@@ -12,9 +12,9 @@
  *
  * Before this, every one of those went through a GitHub Action that wrote
  * the sheet, graded in Python, published and copied the sheet back here:
- * about 40 seconds a save, 22 minutes once. The sheet is now a copy,
- * refreshed nightly by copy_parlay_to_sheet.yml (parlay_to_sheet.py) for
- * anyone who still reads it. An edit made in the sheet doesn't come back.
+ * about 40 seconds a save, 22 minutes once. The sheet was retired on
+ * 2026-12-29; picks is backed up nightly with every other database
+ * (backup_databases.yml).
  *
  * Live scores live in the parlay_live table, not KV (KV allows 1,000 writes
  * a day and a Sunday changes the score every minute); /parlay-stats adds

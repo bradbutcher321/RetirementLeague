@@ -2,7 +2,7 @@
  * Daily health check (site audit III #26).
  *
  * The site depends on ESPN's login cookies, the GitHub Actions workflows
- * (which also read the Google Sheet), and the Worker's own crons. Any of
+ * (data refreshes and the nightly database backup), and the Worker's own crons. Any of
  * them can quietly stop -- an expired ESPN cookie is the usual one -- and
  * nobody notices until Sunday's games. scheduled() (index.js) calls
  * runHealthCheck() once a day, at 13:00 UTC (9am Eastern in EDT) on the
@@ -29,9 +29,9 @@ const WORKFLOWS = [
   { file: "refresh_league_data.yml", name: "League data refresh", maxAge: 12 },
   { file: "update_history_d1.yml", name: "League history update", maxAge: 36 },
   { file: "refresh_franchise_data.yml", name: "Franchise data refresh", maxAge: 96 },
-  { file: "sync_scores_to_sheet.yml", name: "Scores to sheet", maxAge: 9 * 24 },
-  // The parlay runs in the Worker now (audit X #26); the sheet is a nightly copy.
-  { file: "copy_parlay_to_sheet.yml", name: "Parlay sheet copy", maxAge: 36 },
+  // Every database, exported and test-restored nightly into the private
+  // RetirementLeague-backups repo (tools/backup_databases.py).
+  { file: "backup_databases.yml", name: "Database backup", maxAge: 36 },
 ];
 const BAD = new Set(["failure", "timed_out", "startup_failure", "action_required"]);
 

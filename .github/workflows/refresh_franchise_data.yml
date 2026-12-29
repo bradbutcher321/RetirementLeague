@@ -58,14 +58,10 @@ jobs:
     - name: Install System Dependencies
       run: |
         python -m pip install --upgrade pip
-        pip install gspread google-auth requests Pillow
-
-    - name: Create Google Secret File
-      run: echo '${{ secrets.GOOGLE_CREDENTIALS }}' > google_secret.json
+        pip install requests Pillow
 
     - name: Run Franchise Data Script
       env:
-        GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: f53f8e388e691eca52769f9f586713df
         # Logos uploaded to ESPN only load for a logged-in browser; the
@@ -82,7 +78,6 @@ jobs:
 
     - name: Run Rule Changes Data Script
       env:
-        GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: f53f8e388e691eca52769f9f586713df
       run: python generate_rule_changes_data.py
@@ -96,10 +91,6 @@ jobs:
         ESPN_S2: ${{ secrets.ESPN_S2 }}
         ESPN_SWID: ${{ secrets.ESPN_SWID }}
       run: python generate_moves_data.py
-
-    - name: Remove Google Secret File
-      if: always()
-      run: rm -f google_secret.json
 
     - name: Commit and Push Updated Data
       run: |

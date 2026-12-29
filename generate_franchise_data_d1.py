@@ -1,8 +1,5 @@
 """
-Builds docs/data/franchise.json from the D1 league-history database instead
-of the Google Sheet. This replaced an earlier sheet-only pipeline, whose one
-surviving part -- the shared Sheets access it still uses for Money Tracker --
-is sheets_lib.py now.
+Builds docs/data/franchise.json from the D1 league-history database.
 
 Everything ESPN itself knows about (records, streaks, rivalries, score
 extremes, standings, draft position, roster moves, season-by-season history,
@@ -10,10 +7,10 @@ lineup efficiency) is computed here from D1's teams/matchups/draft_picks/
 roster_entries tables. The weekly "Sacko" (lowest scorer of the week, capped
 at 3/year since it costs $20 -- past the cap it falls to the next-lowest
 scorer, cascading as needed) is also computed from D1's scores rather than
-read off the Parlay Tracker sheet; verified against every sheet-recorded
-week since the rule started in 2025 and it matches exactly. Only Money
-Tracker (real-money dues/earnings/parlay buy-ins) has no ESPN equivalent and
-always comes from the sheet.
+kept by hand; verified against every week the old league sheet recorded
+since the rule started in 2025 and it matches exactly. Only real money
+(buy-ins and prize payouts) has no ESPN equivalent; it comes from
+database/money.json (money_lib.py).
 
 Lineup efficiency (starters vs. the best lineup that could have been set
 from that week's full roster -- see optimal_lineup_points) only covers
@@ -35,7 +32,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "dat
 import history_lib as hl
 from json_out import write_if_changed  # only when the data changed (audit X #31)
 from logo_mirror import mirror_player_logos
-from sheets_lib import authorize, load_games, load_money, SHEET_ID, longest_and_current_streak
+import money_lib
 
 OUTPUT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "docs", "data", "franchise.json")
 MEDIAN_ERA_START_YEAR = 2025
@@ -69,7 +66,7 @@ def load_d1():
     draft_picks = hl.d1_query(
         "SELECT year, round_num, round_pick, team_id FROM draft_picks WHERE round_num = 1"
     )
-    season_sackos = hl.d1_query("SELECT year, team_id, opponent_team_id FROM season_sackos")
+    season_sackos = hl.d1_query("SELECT year, team_id, week, opponent_team_id FROM season_sackos")
     league_settings = hl.d1_query("SELECT year, settings_json FROM league_settings")
     roster_entries = hl.d1_query(
         "SELECT year, week, team_id, player_id, player_name, position, is_starter, points "
@@ -264,6 +261,30 @@ def compute_extremes(games, cons_weeks):
     }
 
 
+def longest_and_current_streak(outcomes):
+    """outcomes: ordered list of True (win) / False (loss). Returns
+    (longest_win_streak, longest_loss_streak, current_streak) where current
+    streak is positive for an active win streak, negative for a loss streak,
+    0 if there are no outcomes at all."""
+    if not outcomes:
+        return 0, 0, 0
+    longest_win = longest_loss = 0
+    run = 0
+    prev = None
+    for outcome in outcomes:
+        if outcome == prev:
+            run += 1
+        else:
+            run = 1
+            prev = outcome
+        if outcome:
+            longest_win = max(longest_win, run)
+        else:
+            longest_loss = max(longest_loss, run)
+    current = run if prev else -run
+    return longest_win, longest_loss, current
+
+
 def compute_streaks(games, reg_games_by_year_week):
     h2h, combined, median = [], [], []
     for g in games:
@@ -339,9 +360,14 @@ def compute_weekly_sackos(matchups, team_id_to_player_by_year):
     per year since it costs $20/week; past the cap it falls to the
     next-lowest scorer that week, cascading further if they're capped too.
     Returns {player: total count across all years}."""
+    # A week counts once every game in it is decided: ESPN lists a coming
+    # week's matchups at 0-0, which would hand an unplayed week's Sacko to
+    # whichever team is listed first.
+    open_weeks = {(m["year"], m["week"]) for m in matchups
+                  if m["opponent_team_id"] is not None and m["outcome"] is None}
     scores_by_week = {}
     for m in matchups:
-        if m["year"] < SACKO_START_YEAR or m["team_score"] is None:
+        if m["year"] < SACKO_START_YEAR or m["team_score"] is None or (m["year"], m["week"]) in open_weeks:
             continue
         scores_by_week.setdefault((m["year"], m["week"]), []).append((m["team_id"], m["team_score"]))
 
@@ -664,16 +690,17 @@ def main():
     active_players = {team_id_to_player_by_year[(current_year, t["team_id"])] for t in teams
                        if t["year"] == current_year and (current_year, t["team_id"]) in team_id_to_player_by_year}
 
-    print("Loading Google Sheet (Money Tracker + Game Tracker)...")
-    spreadsheet = authorize().open_by_key(SHEET_ID)
-    money_block = load_money(spreadsheet)
     cons_weeks_by_player = {}
-    for g in load_games(spreadsheet):
+    for g in hl.derive_game_log(teams, matchups, season_sackos):
         if g["type"] == "Cons":
             for name in (g["p1"], g["p2"]):
                 if name:
                     cons_weeks_by_player.setdefault(name, set()).add((g["year"], g["week"]))
     weekly_sacko_counts = compute_weekly_sackos(matchups, team_id_to_player_by_year)
+    managers_by_year = {}
+    for (year, _team_id), name in team_id_to_player_by_year.items():
+        managers_by_year.setdefault(year, []).append(name)
+    money_block = money_lib.career_money(weekly_sacko_counts, managers_by_year)
 
     slot_counts_by_year = roster_slot_counts_by_year(league_settings)
     team_week_efficiency = compute_team_week_efficiency(roster_entries, matchups, slot_counts_by_year)

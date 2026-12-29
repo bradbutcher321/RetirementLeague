@@ -1,0 +1,90 @@
+{
+  "about": [
+    "The league's real money, by season: what each manager paid in (buy_ins) and was paid out (earnings).",
+    "ESPN has no record of this, so it is kept here by hand. It was the league sheet's Money Tracker tab until 2026-12-29.",
+    "After a season's prizes are paid, add that season's earnings. A season with no entry yet gets the last season's buy-in for every manager with a team (money_lib.py).",
+    "payout_rules: the named prizes from the season they started (the sheet's Rules tab). Parlay buy-ins are not stored: they are parlay_cost for each weekly Sacko."
+  ],
+  "parlay_cost": 20,
+  "seasons": {
+    "2015": {
+      "buy_ins": { "Brad": 50, "Flanders": 50, "Chad": 50, "Joe G": 50, "Joe K": 50, "Jeff": 50, "Jared": 50 },
+      "earnings": { "Brad": 50, "Chad": 350 }
+    },
+    "2016": {
+      "buy_ins": { "Brad": 50, "Flanders": 50, "Chad": 50, "Joe G": 50, "Joe K": 50, "Jeff": 50, "Jared": 50 },
+      "earnings": { "Brad": 350, "Jared": 50 }
+    },
+    "2017": {
+      "buy_ins": { "Brad": 50, "Flanders": 50, "Ben": 50, "Chad": 50, "Joe G": 50, "Joe K": 50, "Jeff": 50, "Kris": 50, "Jared": 50 },
+      "earnings": { "Joe K": 450, "Jared": 50 }
+    },
+    "2018": {
+      "buy_ins": { "Brad": 100, "Flanders": 100, "Ben": 100, "Chad": 100, "Joe G": 100, "Joe K": 100, "Jeff": 100, "Kris": 100, "Jared": 100 },
+      "earnings": { "Flanders": 900, "Jeff": 100 }
+    },
+    "2019": {
+      "buy_ins": { "Brad": 100, "Flanders": 100, "Ben": 100, "Chad": 100, "Joe G": 100, "Joe K": 100, "Jeff": 100, "Collin": 100, "Kris": 100, "Jared": 100 },
+      "earnings": { "Ben": 100, "Collin": 900 }
+    },
+    "2020": {
+      "buy_ins": { "Brad": 100, "Flanders": 100, "Ben": 100, "Chad": 100, "Joe G": 100, "Joe K": 100, "Jeff": 100, "Collin": 100, "Kris": 100, "Jared": 100 },
+      "earnings": { "Flanders": 900, "Ben": 100 }
+    },
+    "2021": {
+      "buy_ins": { "Brad": 150, "Flanders": 150, "Ben": 150, "Chad": 150, "Joe G": 150, "Joe K": 150, "Jeff": 150, "Collin": 150, "Kris": 150, "Jared": 150 },
+      "earnings": { "Brad": 150, "Flanders": 150, "Ben": 1050, "Jeff": 150 }
+    },
+    "2022": {
+      "buy_ins": { "Brad": 200, "Flanders": 200, "Ben": 200, "Chad": 200, "Joe G": 200, "Joe K": 200, "Jeff": 200, "Collin": 200, "Kris": 200, "Jared": 200, "Jon": 200, "TJ": 200 },
+      "earnings": { "Brad": 1400, "Jeff": 400, "Jon": 400, "TJ": 200 }
+    },
+    "2023": {
+      "buy_ins": { "Brad": 200, "Flanders": 200, "Ben": 200, "Chad": 200, "Joe G": 200, "Joe K": 200, "Jeff": 200, "Collin": 200, "Kris": 200, "Jared": 200, "Jon": 200, "TJ": 200 },
+      "earnings": { "Brad": 400, "Flanders": 1800, "Joe K": 200 }
+    },
+    "2024": {
+      "buy_ins": { "Brad": 200, "Flanders": 200, "Ben": 200, "Chad": 200, "Joe G": 200, "Joe K": 200, "Jeff": 200, "Collin": 200, "Kris": 200, "Jared": 200, "Jon": 200, "TJ": 200 },
+      "earnings": { "Brad": 600, "Flanders": 400, "Chad": 1400 }
+    },
+    "2025": {
+      "buy_ins": { "Brad": 200, "Flanders": 200, "Ben": 200, "Chad": 200, "Joe G": 200, "Joe K": 200, "Jeff": 200, "Collin": 200, "Kris": 200, "Jared": 200, "Jon": 200, "TJ": 200 },
+      "earnings": { "Flanders": 200, "Ben": 400, "Chad": 1400, "Kris": 400 }
+    },
+    "2026": {
+      "buy_ins": { "Brad": 200, "Flanders": 200, "Ben": 200, "Chad": 200, "Joe G": 200, "Joe K": 200, "Jeff": 200, "Collin": 200, "Kris": 200, "Jared": 200, "Jon": 200, "TJ": 200 },
+      "earnings": {}
+    }
+  },
+  "payout_rules": {
+    "2021": {
+      "buy_in": 150,
+      "categories": [
+        { "label": "1st Place", "amount": 1050 },
+        { "label": "2nd Place", "amount": 150 },
+        { "label": "Highest Points (Week)", "amount": 150 },
+        { "label": "Highest Points (Season)", "amount": 150 }
+      ]
+    },
+    "2022": {
+      "buy_in": 200,
+      "categories": [
+        { "label": "1st Place", "amount": 1400 },
+        { "label": "2nd Place", "amount": 400 },
+        { "label": "3rd Place", "amount": 200 },
+        { "label": "Highest Points (Week)", "amount": 200 },
+        { "label": "Highest Points (Season)", "amount": 200 }
+      ]
+    },
+    "2023": {
+      "buy_in": 200,
+      "categories": [
+        { "label": "1st Place", "amount": 1400 },
+        { "label": "2nd Place", "amount": 400 },
+        { "label": "3rd Place", "amount": 200 },
+        { "label": "Highest Points (Week)", "amount": 200 },
+        { "label": "Highest Points (Season)", "amount": 200 }
+      ]
+    }
+  }
+}

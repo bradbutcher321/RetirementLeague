@@ -2,16 +2,13 @@ name: Refresh League Data
 
 on:
   schedule:
-    # Game Tracker is updated by hand after each week's games, so a few
-    # times a day is plenty. The script only rewrites league.json when the
-    # data actually changed.
+    # A few times a day is plenty: the script only rewrites league.json
+    # when the data actually changed.
     - cron: '15 */3 * * *'
-  # Right after the Tuesday/Wednesday score sync writes to the Game Tracker.
-  # GitHub's cron runs hours late, so the sync can land after the last
-  # scheduled refresh and leave league.json a week behind
-  # (2026-10-20: sync 09:34 UTC, refresh 08:32).
+  # Right after the nightly D1 refresh, so league.json never waits on
+  # GitHub's cron (which runs hours late) to pick up a finished week.
   workflow_run:
-    workflows: ["Sync Scores to Sheet"]
+    workflows: ["Update League History (D1)"]
     types: [completed]
   workflow_dispatch: # Manual button inside GitHub web console
 
@@ -40,16 +37,10 @@ jobs:
         node-version: '20'
 
     - name: Install Dependencies
-      run: |
-        python -m pip install --upgrade pip
-        pip install gspread google-auth
-
-    - name: Create Google Secret File
-      run: echo '${{ secrets.GOOGLE_CREDENTIALS }}' > google_secret.json
+      run: python -m pip install --upgrade pip
 
     - name: Run League Data Script
       env:
-        GOOGLE_SHEET_ID: ${{ secrets.GOOGLE_SHEET_ID }}
         CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         CLOUDFLARE_ACCOUNT_ID: f53f8e388e691eca52769f9f586713df
       run: python generate_league_data_d1.py
@@ -67,10 +58,6 @@ jobs:
     # from the lineups just written. No D1: it reads the committed board.
     - name: Run Draft Value Script
       run: python generate_draft_board_data.py --value
-
-    - name: Remove Google Secret File
-      if: always()
-      run: rm -f google_secret.json
 
     - name: Commit and Push Updated Data
       run: |

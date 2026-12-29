@@ -1041,7 +1041,7 @@
   // ---------- Site & Data (audit VIII #17) ----------
   // The checks, with Run now on each workflow, the health alert switch, and
   // what commissioners have done lately.
-  const RUNNABLE = { 'refresh_league_data.yml': 'league', 'refresh_franchise_data.yml': 'franchise', 'update_history_d1.yml': 'history', 'sync_scores_to_sheet.yml': 'scores', 'copy_parlay_to_sheet.yml': 'sheet' };
+  const RUNNABLE = { 'refresh_league_data.yml': 'league', 'refresh_franchise_data.yml': 'franchise', 'update_history_d1.yml': 'history', 'backup_databases.yml': 'backup' };
   function viewSite() {
     const h = health || ov.health;
     const checks = h ? h.checks : [];

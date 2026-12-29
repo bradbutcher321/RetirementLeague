@@ -2,8 +2,10 @@
 
 Companion website for the Retirement League fantasy football league — a
 static site (GitHub Pages), a Cloudflare Worker that talks to ESPN directly
-for the live Dashboard, and a Python script that keeps the Franchise page's
-career stats in sync with the league's Google Sheet.
+for the live Dashboard and the parlay, and Python scripts that build the
+history pages' data from the league's Cloudflare D1 databases. Every
+database is backed up nightly (see Backups below). The league's Google
+Sheet, where all of this started, was retired on 2026-12-29.
 
 **Live site:** https://bradbutcher321.github.io/RetirementLeague/
 
@@ -81,14 +83,9 @@ theme.css instead.
   the last 7 days, and top pages. Set `localStorage.setItem('rl-notrack', '1')`
   in a browser to stop counting your own visits.
 - **`generate_franchise_data_d1.py`** — reads career stats from D1 (the
-  same history the Worker and Standings/League History pages use) plus the
-  sheet's `Money Tracker` tab, and writes `docs/data/franchise.json`. It
-  takes `authorize`, `load_money`, and `SHEET_ID` from
-  **`sheets_lib.py`**, the shared Google Sheets module every
-  sheet-reading script here uses, rather than duplicating them. (That file
-  used to be `generate_franchise_data.py`, the pre-D1 sheet-only pipeline
-  this script replaced; its compute logic was all reimplemented here, so only
-  the Sheets access survived and the file is named for that now.) Also
+  same history the Worker and Standings/League History pages use) plus real
+  money from `database/money.json` (see Money below), and writes
+  `docs/data/franchise.json`. Also
   computes lineup-efficiency stats (career/season
   starters-vs-optimal percentage, points left on the bench, the single
   worst bench miss, and an "optimal record" recomputing regular-season
@@ -117,40 +114,27 @@ theme.css instead.
   `GET /parlay-stats` serves. Grading covers every bet type except Coin
   Toss; a push, a player missing from the box score, or a sport ESPN
   doesn't cover is left for a commissioner (Commissioner > Parlay > Needs
-  a look). The "Auto Parlay Tracker" sheet tab is now a copy, refreshed
-  nightly by `parlay_to_sheet.py` (`copy_parlay_to_sheet.yml`); an edit made
-  in the sheet is overwritten. The old Python path (grader, publisher,
+  a look). The old Python path (grader, publisher,
   sheet-to-D1 sync and their three Actions) is in `archive/parlay_python/`;
   `archive/PARLAY_DATA_MIGRATION.md` has the history before that.
 
-- **`generate_league_data_d1.py`** — writes `docs/data/league.json`'s
-  per-season rollups and draft order from D1 (`teams`/`matchups`/
-  `draft_picks`), the same way `generate_franchise_data_d1.py` does. The raw
-  game log (`games`, with each game's Reg/Play/Champ/3rd/5th/Sacko/Cons/Bye
-  type tag) and earnings still come from Game Tracker/Money Tracker — D1
-  can't reproduce those bracket-position labels, and Money Tracker has no
-  ESPN equivalent. Runs every few hours and on-demand
-  (`.github/workflows/refresh_league_data.yml`).
-- **`sync_scores_to_sheet.py`** — fills Game Tracker's S1/S2 score cells
-  (and, for a still-blank Reg/Bye/Sacko row, the player names too) from D1
-  once a game is actually decided there; Winner/Margin/Total/Median are
-  sheet formulas derived from S1/S2, so nothing else needs writing. Never
-  overwrites a name once it's set, and never guesses at a Play/Cons/3rd/
-  5th/Champ row's pairing (same bracket-position limitation as final
-  standings below) — but a score that no longer matches D1's current value
-  *is* re-written, so it doubles as a correction check, not just a
-  first-fill. Only ever looks at the current season; older, settled
-  seasons are never re-touched even if D1 and the sheet happen to disagree
-  on some long-ago score. Runs twice
-  (`.github/workflows/sync_scores_to_sheet.yml`) and on-demand: Tuesday
-  12:30am Eastern, shortly after Monday Night Football wraps, and again
-  Wednesday 5pm Eastern to catch any score ESPN revises after first
-  marking a game final. Run it locally with `--dry-run` first
-  to preview a week before trusting a new run, or `--simulate
-  YEAR:INTO_WEEK:FROM_WEEK` to exercise the full pipeline against a
-  not-yet-played week using an already-final week's real scores (always
-  forces `--dry-run` unless `--confirm-write` is also given).
-- **Final standings**: both scripts above override ESPN's own
+- **`generate_league_data_d1.py`** — writes `docs/data/league.json` from D1
+  (`teams`/`matchups`/`draft_picks`/`season_sackos`): per-season rollups,
+  draft order, and the game log. Each game carries the league's own label
+  (Reg/Play/Champ/3rd/5th/Sacko/Cons/Bye), which ESPN doesn't have;
+  `history_lib.derive_game_log` works it out from the bracket (checked
+  against all 1,036 games the sheet's hand-kept Game Tracker held when it
+  was retired: every label, score and weekly median matched). Earnings come
+  from `database/money.json`. Runs every few hours, after each nightly D1
+  refresh, and on-demand (`.github/workflows/refresh_league_data.yml`).
+- **Money** — ESPN has no record of buy-ins or prize payouts, so they are
+  kept by hand in `database/money.json` (read through `money_lib.py`): each
+  season's buy-ins and payouts per manager, plus the named prizes Rule
+  Changes shows. After a season's prizes are paid, add that season's
+  `earnings`. A new season with no entry yet is given last season's buy-in
+  for every manager with a team. Parlay buy-ins aren't stored: they are $20
+  for each weekly Sacko, counted from D1.
+- **Final standings**: the Franchise and League scripts override ESPN's own
   `final_standing` with the league's actual rule
   (`database/history_lib.compute_final_standings`, one shared function so
   Franchise and Standings/League History can never disagree) — a team that made
@@ -162,9 +146,8 @@ theme.css instead.
   dead last.
 - **`generate_rule_changes_data.py`** — writes `docs/data/rule-changes.json`
   from D1's `league_settings` and `teams` tables (real ESPN rule and
-  manager-roster history, every year 2015-present) plus the sheet's
-  `Money Tracker` tab (buy-in and payout amounts, which have no ESPN
-  equivalent). Runs on the same Tuesday/Thursday schedule as the Franchise
+  manager-roster history, every year 2015-present) plus
+  `database/money.json` (buy-in and payout amounts). Runs on the same Tuesday/Thursday schedule as the Franchise
   and Draft Board scripts above (a rule/buy-in/manager change is rare, but
   riding the existing schedule is free), plus on-demand.
 - **`database/update_history_d1.py`** — the daily foundation everything
@@ -174,36 +157,39 @@ theme.css instead.
   without tracking "which week is new". Runs daily at 9am UTC and on-demand
   (`.github/workflows/update_history_d1.yml`).
 
-All scripts need a Google service account key at
-`google_secret.json` (gitignored, not committed) to authenticate with the
-Sheets API locally. In GitHub Actions this is written from the
-`GOOGLE_CREDENTIALS` secret.
+## Backups
+
+`.github/workflows/backup_databases.yml` runs `tools/backup_databases.py`
+every night: it exports all four D1 databases (league history, the parlay,
+sign-ins/settings/Secret Santa, and the iPhone app's) to plain `.sql` files,
+restores each one into a scratch SQLite database to prove it loads, and
+commits them to the private `bradbutcher321/RetirementLeague-backups` repo.
+That repo's git history is the archive: any past night can be checked out.
+A run that can't restore its own export fails and leaves the last good copy
+in place; the Worker's daily health check reports a failed or overdue
+backup like any other workflow, and Commissioner > Site & Data has a Run
+now for it. The backup repo's README has the restore steps, and it also
+holds the final copy of the retired Google Sheet (every tab).
+
+Cloudflare's own Time Travel can also roll a D1 database back to any minute
+of the last 30 days (`wrangler d1 time-travel restore`); the nightly backup
+is the copy that doesn't depend on Cloudflare.
 
 ## Manual / one-off tools
 
 Not scheduled anywhere — run by hand when their specific situation comes up.
 Each has a full docstring; short version:
 
-- **`database/build_history_db.py`** — builds/updates a local
-  `league_history.sqlite` dev/backup copy of full league history. The
-  original one-time backfill tool; D1 (via `update_history_d1.py`) is the
-  canonical copy now.
-- **`database/export_to_d1_sql.py`** — dumps that local `.sqlite` into
-  one `.sql` file per year, for pushing to D1 in resumable chunks.
-- **`database/backfill_draft_positions.py`** — fills D1's `players` table
-  (position per player) from ESPN's full player pool. Run once initially,
-  then again roughly yearly after a draft picks up new players.
-- **`database/import_season_sackos.py`** — one-time import of
-  historical Sacko games into D1's `season_sackos` table from Game
-  Tracker's own historical labeling.
+The one-time D1 backfill scripts (`build_history_db.py`,
+`export_to_d1_sql.py`, `backfill_draft_positions.py`,
+`import_season_sackos.py`, `compare_sheet_vs_d1.py`) are in `archive/`.
+The last two read the retired Google Sheet and no longer run.
+
 - **`database/refresh_league_settings.py`** — re-pushes `league_settings`
   for a range of years; useful after adding a new field to
   `history_lib.league_settings_row()` that existing D1 rows need to pick up.
-- **`database/compare_sheet_vs_d1.py`** — cross-checks Game Tracker
-  against D1 for weekly matchup discrepancies (wrong scores/opponents,
-  missing games in either source).
-- **`tools/`** — `PARLAY_DATA_MIGRATION.md`, the write-up of the
-  finished parlay sheet migration, and `stamp_versions.py`.
+- **`tools/`** — `stamp_versions.py` (the `?v=` stamper),
+  `backup_databases.py` (the nightly backup) and `santa_announcer.py`.
 
 ## Repo layout
 
@@ -211,16 +197,15 @@ Each has a full docstring; short version:
 docs/                   GitHub Pages site (HTML/CSS/JS + franchise.json, league.json, draft-board.json, rule-changes.json)
 worker/                 Cloudflare Worker: the live Dashboard, the parlay (picks, grading, stats), sign-in, push
 espn_api/               Vendored ESPN Fantasy API client library (Python, football only -- the library's other sports were never imported here and are not vendored). Used by the database/ scripts
-sheets_lib.py                 Shared Google Sheets access: credentials, number parsing, Game Tracker + Money Tracker readers
+money_lib.py                  Buy-ins, payouts and parlay buy-ins, from database/money.json
 generate_franchise_data_d1.py  Franchise page data pipeline (D1-backed)
 generate_draft_board_data.py  Draft Board page data pipeline
-parlay_to_sheet.py            Nightly copy of the Worker's parlay picks into the Auto Parlay Tracker sheet
 generate_league_data_d1.py    Standings / Head to Head / League History / Game Records data pipeline (D1-backed)
 generate_lineup_data_d1.py    Game Records' per-game lineups, 2019 on (D1-backed)
 generate_old_lineup_data.py   One-off export of the 2017-2018 lineups straight from ESPN (needs ESPN cookies)
 generate_rule_changes_data.py Rule Changes page data pipeline
 database/history_lib.py       Shared D1 row-building + final-standings + wrangler-CLI logic, used by every D1-writing script above
 database/update_history_d1.py Daily D1 sync from ESPN -- the foundation every *_d1.py script above reads from
-tools/                  The parlay migration write-up and the ?v= stamper
+tools/                  The ?v= stamper and the nightly database backup
 .github/workflows/      Scheduled + manual automation
 ```
