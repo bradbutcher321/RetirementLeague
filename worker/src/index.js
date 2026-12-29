@@ -56,7 +56,6 @@
  * POST /feedback, GET /feedback/mine -> bug reports and ideas from a
  *                      signed-in manager's You sheet (see feedback.js).
  * GET /polls, POST /polls/vote -> league votes (see league.js, audit X #20).
- * GET /idiot, POST /idiot/vote -> Idiot of the Week (see idiot.js, audit XI #19).
  * GET/POST /bets, POST /bets/answer|cancel|settle -> side bets (see bets.js, audit XI #20).
  *
  * Required setup:
@@ -86,7 +85,7 @@ import { POLL_ROUTES, sendScheduledPushes } from "./league.js";
 import { SANTA_ROUTES, checkSantaDeadlines, checkSantaHype, checkSantaReminder, checkSantaRoast } from "./santa.js";
 import { ROSTER_ROUTES } from "./roster.js";
 import { runHealthCheck } from "./healthCheck.js";
-import { checkIdiot, finishedWeek, idiotGet, idiotVote } from "./idiot.js";
+import { finishedWeek } from "./finishedWeek.js";
 import { BET_ROUTES, settleBets } from "./bets.js";
 
 const PUSH_ROUTES = { "/push/subscribe": subscribe, "/push/unsubscribe": unsubscribe };
@@ -277,16 +276,6 @@ export default {
       const result = await route(request, env).catch((err) => ({ status: 500, body: { error: String(err) } }));
       return jsonResponse(result.body, { ...headers, "Cache-Control": "no-store" }, result.status);
     }
-    if (path === "/idiot" || path === "/idiot/vote") {
-      // Idiot of the Week (idiot.js, audit XI #19). The GET also opens the
-      // week's vote if its games are over and the cron hasn't yet.
-      const want = path === "/idiot" ? "GET" : "POST";
-      if (request.method !== want) return jsonResponse({ error: "Method not allowed" }, headers, 405);
-      const result = await (path === "/idiot"
-        ? idiotGet(request, env, { dashboard: (await readCache(env).catch(() => null))?.data, loadWeek: (w) => pastWeekDashboard(env, w) })
-        : idiotVote(request, env)).catch((err) => ({ status: 500, body: { error: String(err) } }));
-      return jsonResponse(result.body, { ...headers, "Cache-Control": "no-store" }, result.status);
-    }
     if (BET_ROUTES[path]) {
       const route = BET_ROUTES[path][request.method];
       if (!route) return jsonResponse({ error: "Method not allowed" }, headers, 405);
@@ -416,7 +405,6 @@ export default {
           checkSantaRoast(env),
           checkSantaDeadlines(env),
           sendScheduledPushes(env),
-          checkIdiot(env, dashboard, (w) => pastWeekDashboard(env, w)),
           // The weekly Sacko from the finished week's scores (parlayData.js).
           finishedWeek(env, dashboard, (w) => pastWeekDashboard(env, w)).then((fin) => checkSacko(env, fin))
             .catch((err) => console.error("Sacko check failed:", err)),

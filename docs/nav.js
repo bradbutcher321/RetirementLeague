@@ -54,7 +54,6 @@
   // part of the Parlay tab, and Your Roster and Season Wrapped open from a
   // manager's profile (franchise.html). Their old pages still work.
   const HISTORY = [
-    { href: 'column.html', label: 'The Column', sub: 'Tuesday recap, Thursday preview', icon: ICONS.pen, group: 'This season' },
     { href: 'overview.html', label: 'League History', sub: 'Champions, timeline, Hall of Fame', icon: ICONS.book, group: 'Records' },
     { href: 'game-records.html', label: 'Game Records', sub: 'Every single-game record', icon: ICONS.chart, group: 'Records' },
     { href: 'head-to-head.html', label: 'Head to Head', sub: 'Any two managers', icon: ICONS.people, group: 'Managers' },
@@ -750,7 +749,6 @@
     ['parlay', 'Parlay Leg Wins or Loses', true],
     ['legIn', 'Missing Parlay Leg', true],
     ['monday', 'Down to Monday Night', true],
-    ['idiot', 'Idiot of the Week', false],
     ['parlayAll', 'Parlay Status Updates', false],
     ['recap', 'Week in Review is up', false],
     ['record', 'League Record Falls', false],
@@ -1290,9 +1288,6 @@
     const out = [];
     if (get('rl-status-hidden') && Date.now() - Number(get('rl-status-hidden-at') || 0) < 6 * 864e5) {
       out.push({ id: 'status', label: 'Status line', note: 'Back next week', keys: ['rl-status-hidden', 'rl-status-hidden-at'] });
-    }
-    if (get('rl-idiot-hidden') && Date.now() - Number(get('rl-idiot-hidden-at') || 0) < 6 * 864e5) {
-      out.push({ id: 'idiot', label: 'Idiot of the Week', note: 'Back with next week\'s vote', keys: ['rl-idiot-hidden', 'rl-idiot-hidden-at'] });
     }
     if (!getMe() && (get('rl-me-ask-hidden') || get('rl-feed-me-ask-hidden'))) {
       out.push({ id: 'ask', label: 'Which team is yours?', note: 'The ask on the dashboard and the Feed', keys: ['rl-me-ask-hidden', 'rl-feed-me-ask-hidden'] });

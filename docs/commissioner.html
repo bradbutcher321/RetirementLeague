@@ -25,7 +25,7 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/big-shoulders-display.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/inter.woff2">
 <link rel="stylesheet" href="theme.css?v=82be79d6">
-<link rel="stylesheet" href="nav.css?v=997f8198">
+<link rel="stylesheet" href="nav.css?v=4d5304b0">
 <style>
   /* ---------- Commissioner: a hub of tools ----------
      The page opens on a hub (grouped rows, one panel per group, a live status
@@ -47,7 +47,6 @@
   .cm-cols{ display: grid; gap: 6px; }
   .cm-split{ display: grid; gap: 14px; }
   .cm-off{ opacity: 0.55; }
-  .cm-colrow{ padding: 10px 12px; }
   .cm-pick{ width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
   .cm-tag{ flex: none; font-size: var(--fs-label); font-weight: 700; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--text-dim); white-space: nowrap; }
   .cm-tag.warn{ color: var(--gold); border-color: var(--lead-line); background: var(--lead-tint); }
@@ -305,7 +304,7 @@
     <footer id="site-footer" hidden></footer>
   </div>
 
-<script src="nav.js?v=b473e35a"></script>
+<script src="nav.js?v=7a727ee8"></script>
 <script src="page-common.js?v=dc77d7c7"></script>
 <script src="lore-eggs.js?v=2ac42062"></script>
 <script>
@@ -458,7 +457,6 @@
     site:     { label: 'Site & Data', icon: I.shield },
     // Audit X #18-#24
     lore:     { label: 'League Lore', icon: I.key },
-    column:   { label: 'The Column', icon: I.table },
     polls:    { label: 'League Vote', icon: I.check },
     viewas:   { label: 'View as a manager', icon: I.phone },
     payouts:  { label: 'Payouts', icon: I.globe },
@@ -487,7 +485,6 @@
       case 'season': { const todo = seasonChecks().filter(c => c.s === 'todo').length; return { t: todo ? `${plural(todo, 'thing', 'things')} to do before next season` : ov.draft ? `Draft ${draftText(ov.draft.at)}` : 'No draft date set', warn: todo > 0 }; }
       case 'feedback': return { t: ov.feedbackNew ? `${ov.feedbackNew} new` : 'Nothing new', warn: !!ov.feedbackNew };
       case 'lore': return { t: 'Easter eggs, and a line to pin on Live' };
-      case 'column': return { t: 'Fix a headline, pull one down, say it’s up' };
       case 'polls': return { t: 'Ask the league a question' };
       case 'viewas': return { t: 'See the site the way someone else does' };
       case 'payouts': return { t: 'Who is owed what at the end of the season' };
@@ -1188,30 +1185,6 @@
     });
   }
 
-  // ---------- The Column desk (audit X #19) ----------
-  // A wrong headline or dek is fixed here (the Worker keeps the fix; the
-  // column itself isn't touched), a column can be pulled down, and "it's up"
-  // goes to everyone's phone.
-  let colOpen = '', colArmed = '';
-  function viewColumn() {
-    const d = screenData.column;
-    if (!d) return { title: 'The Column', html: panel('Columns', loading) };
-    const fix = d.fix || { hidden: [], edits: {} }, hidden = new Set(fix.hidden || []);
-    const rows = d.columns.slice(0, 12).map(c => {
-      const e = (fix.edits || {})[c.id] || {}, hl = e.headline || c.headline, open = colOpen === c.id;
-      const sub = `Week ${c.week} ${c.kind === 'preview' ? 'preview' : 'recap'} · ${new Date(c.published_at).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}${hidden.has(c.id) ? ' · pulled down' : e.headline || e.dek ? ' · fixed' : ''}`;
-      return `<div class="item cm-colrow${hidden.has(c.id) ? ' cm-off' : ''}"><div class="cm-line" style="padding:0;min-height:0"><div class="cm-main"><div class="cm-name">${esc(hl)}</div><div class="cm-sub">${esc(sub)}</div></div>
-        <button type="button" class="cm-btn dim" data-act="col-open" data-id="${esc(c.id)}">${open ? 'Close' : 'Fix'}</button></div>
-        ${open ? `<label class="cm-field"><span>Headline</span><input class="cm-in" id="co-hl" data-keep maxlength="300" value="${esc(drafts['co-hl'] ?? hl)}"></label>
-          <label class="cm-field"><span>Dek</span><textarea class="cm-in" id="co-dek" data-keep maxlength="300">${esc(drafts['co-dek'] ?? (e.dek || c.dek))}</textarea></label>
-          <div class="cm-wrap"><button type="button" class="cm-btn solid" data-act="col-save" data-id="${esc(c.id)}"${busy ? ' disabled' : ''}>Save fix</button>
-          ${e.headline || e.dek ? `<button type="button" class="cm-btn dim" data-act="col-undo" data-id="${esc(c.id)}"${busy ? ' disabled' : ''}>Undo fix</button>` : ''}
-          <button type="button" class="cm-btn ${hidden.has(c.id) ? '' : 'danger'}" data-act="col-hide" data-id="${esc(c.id)}" data-h="${hidden.has(c.id) ? '0' : '1'}"${busy ? ' disabled' : ''}>${hidden.has(c.id) ? 'Put it back up' : 'Pull it down'}</button>
-          <button type="button" class="cm-btn" data-act="col-push" data-id="${esc(c.id)}"${busy ? ' disabled' : ''}>${colArmed === c.id ? 'Tap again to send' : 'Send “it’s up”'}</button></div>` : ''}</div>`;
-    }).join('');
-    return { title: 'The Column', html: panel('Columns', `<div class="cm-rows">${rows}</div>`, '', 'Written by the Tuesday and Thursday routines. A fix here changes what the site shows; a new column replaces nothing.') };
-  }
-
   // ---------- League vote (audit X #20) ----------
   function viewPolls() {
     const d = screenData.polls;
@@ -1280,7 +1253,6 @@
     out.push(ov.espnYear >= next ? { s: 'ok', t: 'ESPN season year', d: `Set to ${ov.espnYear}.` }
       : { s: now.getMonth() >= 5 && now.getMonth() <= 8 ? 'todo' : 'later', t: 'ESPN season year', d: `Set to ${ov.espnYear || '?'} in the Worker (wrangler.toml ESPN_YEAR). The draft board and Live need ${next} before the ${next} draft.` });
     out.push(ov.draft ? { s: 'ok', t: 'Draft date', d: draftText(ov.draft.at) + '. Live counts down to it.' } : { s: now.getMonth() >= 5 && now.getMonth() <= 7 ? 'todo' : 'later', t: 'Draft date', d: 'Not set. Live shows a countdown once it is.' });
-    out.push({ s: 'later', t: 'The Column schedule', d: 'Its routines run on UTC: after a clock change the Tuesday and Thursday columns land an hour off. Move them at claude.ai/code/routines.' });
     out.push((ov.playlists || []).includes(season) ? { s: 'ok', t: 'Recap video playlist', d: `${season} saved.` } : { s: 'later', t: 'Recap video playlist', d: `No ${season} playlist yet. Add it under Recap Videos once the first video is up.` });
     out.push(ov.santaYear > season ? { s: 'ok', t: 'Secret Santa dates', d: `Set for ${ov.santaYear}.` } : { s: 'later', t: 'Secret Santa dates', d: `Open, close and reveal are fixed to ${ov.santaYear || season} in the Worker (santa.js) and Live (index.html). Move them before next November.` });
     out.push({ s: 'ok', t: 'Weekly Sacko cap', d: '3 a season, from 2025. Carries over.' });
@@ -1292,7 +1264,7 @@
     return panel('New season checklist', `<div class="cm-rows">${C.map(c => `<div class="cm-line item"><div class="cm-main"><div class="cm-name">${esc(c.t)}</div><div class="cm-sub" style="white-space:normal">${esc(c.d)}</div></div><span class="cm-tag ${tag[c.s][1]}">${tag[c.s][0]}</span></div>`).join('')}</div>`, '', 'Every yearly setting in one list.');
   }
 
-  const VIEWS = { lore: viewLore, column: viewColumn, polls: viewPolls, viewas: viewViewAs, payouts: viewPayouts, hub: viewHub, parlay: viewParlay, tables: viewTables, managers: viewManagers, messages: viewMessages, activity: viewActivity, videos: viewVideos, season: viewSeason, feedback: viewFeedback, site: viewSite };
+  const VIEWS = { lore: viewLore, polls: viewPolls, viewas: viewViewAs, payouts: viewPayouts, hub: viewHub, parlay: viewParlay, tables: viewTables, managers: viewManagers, messages: viewMessages, activity: viewActivity, videos: viewVideos, season: viewSeason, feedback: viewFeedback, site: viewSite };
   const route = () => { let r = location.hash.slice(1); if (ALIAS[r]) { if (r === 'push') msgTab = 'push'; else if (r === 'announce') msgTab = 'banner'; r = ALIAS[r]; } return VIEWS[r] ? r : 'hub'; };
 
   function draw() {
@@ -1377,11 +1349,6 @@
       else if (r === 'parlay') await Promise.all([loadOverview(), loadBoard(), loadStats()]);
       else if (r === 'season') await loadOverview();
       else if (r === 'lore') { draw(); screenData.lore = (await call('lore_get')).lore || null; }
-      else if (r === 'column') {
-        draw();
-        const [cols, fx] = await Promise.all([fetch('data/column.json', { cache: 'no-cache' }).then(x => x.json()), call('column_get')]);
-        screenData.column = { columns: (cols.columns || []).slice().sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at)), fix: fx.fix };
-      }
       else if (r === 'polls') { draw(); screenData.polls = await call('poll_get'); }
       else if (r === 'payouts') {
         draw();
@@ -1664,23 +1631,6 @@
       const L = loreNow(), egg = { t: esc(t), on: true };
       await loreSave([egg, ...L.eggs], a === 'lore-pin-new' ? { t: egg.t, until: nextDow(1) } : L.pin, a === 'lore-pin-new' ? `Added and pinned through ${nextDow(1)}` : 'Added');
       delete drafts['lo-new'];
-    }
-    else if (a === 'col-open') { colOpen = colOpen === d.id ? '' : d.id; delete drafts['co-hl']; delete drafts['co-dek']; colArmed = ''; draw(); }
-    else if (a === 'col-save' || a === 'col-undo') {
-      const body = a === 'col-undo' ? { id: d.id, headline: '', dek: '' } : { id: d.id, headline: $('co-hl').value.trim(), dek: $('co-dek').value.trim() };
-      const c = screenData.column.columns.find(x => x.id === d.id);
-      if (a === 'col-save') { if (body.headline === c.headline) body.headline = ''; if (body.dek === c.dek) body.dek = ''; }
-      await act('col', async () => { screenData.column.fix = (await call('column_set', body)).fix; delete drafts['co-hl']; delete drafts['co-dek']; toast(a === 'col-undo' ? 'Back to what was written' : 'Fixed on the site'); });
-    }
-    else if (a === 'col-hide') await act('col', async () => { screenData.column.fix = (await call('column_set', { id: d.id, hidden: d.h === '1' })).fix; toast(d.h === '1' ? 'Pulled down' : 'Back up'); });
-    else if (a === 'col-push') {
-      if (colArmed !== d.id) { colArmed = d.id; draw(); setTimeout(() => { if (colArmed === d.id) { colArmed = ''; draw(); } }, 4000); return; }
-      colArmed = '';
-      const c = screenData.column.columns.find(x => x.id === d.id), e = ((screenData.column.fix || {}).edits || {})[d.id] || {};
-      await act('col', async () => {
-        const out = await call('push_send', { title: c.kind === 'preview' ? `Week ${c.week} preview is up` : `The Column: Week ${c.week} is up`, body: e.headline || c.headline, to: 'all', url: `column.html?id=${encodeURIComponent(c.id)}` });
-        toast(`Sent to ${plural(out.sent, 'device', 'devices')}`);
-      });
     }
     else if (a === 'poll-open') {
       const q = $('po-q').value.trim(), options = $('po-opts').value.split('\n').map(x => x.trim()).filter(Boolean), closes = $('po-closes').value;

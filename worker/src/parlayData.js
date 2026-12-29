@@ -200,8 +200,7 @@ export async function autoSacko(env, year, week) {
   return a && a.year === year && a.week === week && a.sacko ? a.sacko : null;
 }
 
-/** From the cron, with a fantasy week whose games are all over (idiot.js
- * finishedWeek: Monday night's live board, or the rebuilt week through
+/** From the cron, with a fantasy week whose games are all over (finishedWeek.js: Monday night's live board, or the rebuilt week through
  * Wednesday, so a Tuesday stat correction is caught). Saves who buys
  * parlay week N, and puts it on that week's picks if they have no Sacko
  * yet (or still have the one this put there before a correction). */

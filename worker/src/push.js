@@ -32,8 +32,6 @@
  *   monday it comes down to Monday night (audit XI #18): Monday from 6 PM ET,
  *          a matchup whose only players left play Monday night and whose
  *          trailing side has the points left to make it a game; both sides
- *   idiot  Idiot of the Week (audit XI #19, league.js): the vote opens, the
- *          winner is in (notifyPref, sent once by league.js itself)
  *   bets   side bets (audit XI #20, bets.js): offered to you, taken or passed,
  *          settled (notifyManager, also kept in your Recent list)
  *   legIn  your parlay leg isn't in yet (site audit IV #10): Wednesday from
@@ -58,7 +56,7 @@ import { commissioners } from "./roles.js";
 import { legsSummary } from "./legs.js";
 import { sessionManager } from "./auth.js";
 
-const PREF_KEYS = ["final", "median", "lineup", "rival", "recap", "record", "parlay", "parlayAll", "legIn", "monday", "idiot", "bets", "health"];
+const PREF_KEYS = ["final", "median", "lineup", "rival", "recap", "record", "parlay", "parlayAll", "legIn", "monday", "bets", "health"];
 // Off unless asked for: everyone else's legs is a lot of buzzing, and it
 // came after people had already subscribed with the four above on. "health"
 // is the commissioner's daily site check (healthCheck.js). "rival" is new

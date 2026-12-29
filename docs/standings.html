@@ -25,9 +25,9 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/big-shoulders-display.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/inter.woff2">
 <link rel="stylesheet" href="theme.css?v=82be79d6">
-<link rel="stylesheet" href="nav.css?v=997f8198">
+<link rel="stylesheet" href="nav.css?v=4d5304b0">
 <link rel="stylesheet" href="league.css?v=97fa7167">
-<link rel="stylesheet" href="features.css?v=fd5e3df4">
+<link rel="stylesheet" href="features.css?v=19a63f60">
 <style>
   /* Selector styling, the tabs-plus-Year row (.controls-row) and the
      label+control pairing that stops the two splitting across a wrap
@@ -263,7 +263,7 @@
     <footer id="site-footer" hidden></footer>
   </div>
 
-<script src="nav.js?v=b473e35a"></script>
+<script src="nav.js?v=7a727ee8"></script>
 <script src="page-common.js?v=dc77d7c7"></script>
 <script src="league-common.js?v=bc5ee91a"></script>
 <script src="race-sim.js?v=7237b89e"></script>
@@ -447,18 +447,6 @@
     new Promise(r => setTimeout(r, 300, null)),
   ]);
 
-  // Idiot of the Week (audit XI #19): the last vote's winner wears the tag
-  // until the next one is in (the Worker's /idiot, "wearing"); ties all wear it.
-  let IDIOT = null;
-  fetch(WORKER_URL + '/idiot', { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)).then(d => {
-    const w = d && d.wearing;
-    if (!w || !w.managers || !w.managers.length) return;
-    IDIOT = { year: w.year, week: w.week, set: new Set(w.managers) };
-    render();
-  }).catch(() => {});
-  const idiotTag = (name, year) => (IDIOT && IDIOT.year === year && IDIOT.set.has(name)
-    ? `<span class="rv-tag idiot" title="Idiot of Week ${IDIOT.week}, by league vote">Idiot</span>` : '');
-
   // ---------- Through Week N / Week N+1 projected (moved from the dashboard) ----------
   // Standings from the Worker's live numbers: every finished week
   // (`prior`), or those plus this week as the projected scores would
@@ -611,7 +599,7 @@
       : `<span class="st-pct">${pct(r.pct)}</span>`;
     // Your Daddy / Your Bitch (rivals.js), in your ring color, after the name.
     return `<a class="${cls.join(' ')}" href="${esc(pageLink('franchise.html', { m: r.player }))}" data-rv="${esc(r.player)}"><span class="rk">${r.former ? '–' : (r.rank ?? k + 1)}</span>` +
-      `<span class="st-main"><span class="st-nm"><span class="nm">${esc(r.player)}</span>${moveHtml}${badges.join('')}${Rivals.pill(r.player)}${idiotTag(r.player, year)}</span>` +
+      `<span class="st-main"><span class="st-nm"><span class="nm">${esc(r.player)}</span>${moveHtml}${badges.join('')}${Rivals.pill(r.player)}</span>` +
       (sub.length ? `<span class="st-sub">${sub.join('')}</span>` : '') + `</span>` +
       `<span class="st-wl">${rec}</span><span class="st-pf">${n0(r.pf)}<small>PA ${n0(r.pa)}</small></span><span class="st-od">${last}</span></a>`;
   }

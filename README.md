@@ -202,9 +202,8 @@ Each has a full docstring; short version:
 - **`database/compare_sheet_vs_d1.py`** — cross-checks Game Tracker
   against D1 for weekly matchup discrepancies (wrong scores/opponents,
   missing games in either source).
-- **`tools/`** — The Column's helpers (`column_packet.py`, `column_add.py`,
-  `column_style.md`) and `PARLAY_DATA_MIGRATION.md`, the write-up of the
-  finished parlay sheet migration.
+- **`tools/`** — `PARLAY_DATA_MIGRATION.md`, the write-up of the
+  finished parlay sheet migration, and `stamp_versions.py`.
 
 ## Repo layout
 
@@ -222,6 +221,6 @@ generate_old_lineup_data.py   One-off export of the 2017-2018 lineups straight f
 generate_rule_changes_data.py Rule Changes page data pipeline
 database/history_lib.py       Shared D1 row-building + final-standings + wrangler-CLI logic, used by every D1-writing script above
 database/update_history_d1.py Daily D1 sync from ESPN -- the foundation every *_d1.py script above reads from
-tools/                  The Column helpers and the parlay migration write-up
+tools/                  The parlay migration write-up and the ?v= stamper
 .github/workflows/      Scheduled + manual automation
 ```

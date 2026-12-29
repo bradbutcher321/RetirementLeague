@@ -34,37 +34,6 @@
         <div class="panel-body"><div class="vote-q">${esc(p.q)}</div><div class="vote-opts">${opts}</div>
         <div class="vote-note">${total} vote${total === 1 ? '' : 's'}${p.voters.length ? ': ' + esc(p.voters.join(', ')) : ''}${!signed ? '. Sign in under You to vote.' : p.mine != null ? '. You can change yours.' : ''}</div></div></div>`;
     }
-    // Idiot of the Week (audit XI #19): the site's own vote on the week's
-    // worst lineup calls. One tap votes (never for yourself; tap another to
-    // change it); the counts show once you've voted, and the result stays
-    // up for a day and a half after it closes.
-    // Its ✕ puts this week's away; next week's vote has a new id, so it's
-    // back when that one opens (You > Settings > Hidden cards brings it back sooner).
-    const IDIOT_HIDE = 'rl-idiot-hidden';
-    async function idiotCard() {
-      const res = await fetch(WORKER_URL + '/idiot', { cache: 'no-store', headers: authHeaders() }).then(r => (r.ok ? r.json() : null)).catch(() => null);
-      const v = res && res.vote;
-      if (!v || !v.cands || (v.closed && Date.now() - v.closes > 36 * 3600 * 1000)) return '';
-      let hid = null;
-      try { hid = localStorage.getItem(IDIOT_HIDE); } catch (e) {}
-      if (hid === String(v.id)) return '';
-      const auth = getAuth(), signed = !!auth, self = auth && auth.manager;
-      const total = Object.values(v.counts).reduce((a, b) => a + b, 0);
-      const shown = !!v.mine || v.closed || !signed;
-      const closes = new Date(v.closes).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit' });
-      const opts = v.cands.map(c => {
-        const mine = v.mine === c.m, won = v.closed && (v.winners || []).includes(c.m);
-        const inner = `<span class="iw-t"><b>${esc(c.m)}</b><small>${esc(c.why)}</small></span>${shown ? `<b class="iw-n">${v.counts[c.m] || 0}</b>` : ''}`;
-        return signed && !v.closed && c.m !== self
-          ? `<button type="button" class="iw-opt${mine ? ' mine' : ''}" data-idiot="${esc(c.m)}" data-idiot-id="${esc(v.id)}" aria-pressed="${mine}">${inner}</button>`
-          : `<div class="iw-opt${mine ? ' mine' : ''}${won ? ' won' : ''}">${inner}</div>`;
-      }).join('');
-      const note = v.closed
-        ? (v.winners && v.winners.length ? `${esc(v.winners.join(' and '))} ${v.winners.length === 1 ? 'wears' : 'wear'} the Idiot tag on Standings until next week's is in.` : 'Nobody voted.')
-        : `${total} vote${total === 1 ? '' : 's'}${v.voters.length ? ': ' + esc(v.voters.join(', ')) : ''}.${!signed ? ' Sign in under You to vote.' : v.mine ? ' You can change yours.' : v.cands.some(c => c.m === self) ? " You're on the ballot, so you can't vote for yourself." : ''}`;
-      return `<div class="glass notice-card" id="idiot-card" data-id="${esc(v.id)}"><div class="panel-title"><span>Idiot of Week ${esc(v.week)}</span><span class="notice-end"><span class="notice-chip">${v.closed ? 'Final' : 'Vote · closes ' + esc(closes)}</span><button type="button" class="st-x" data-idiot-x aria-label="Hide until next week">✕</button></span></div>
-        <div class="panel-body"><div class="iw-opts">${opts}</div><div class="vote-note">${note}</div></div></div>`;
-    }
     // A bet offered, taken or settled (bets.js): redraw its card, or add it.
     addEventListener('rl-bets', async () => {
       if (typeof RLBets === 'undefined') return;
@@ -76,34 +45,6 @@
       if (!stack) { sec.innerHTML = '<div class="notice-stack"></div>'; stack = sec.querySelector('.notice-stack'); }
       stack.insertAdjacentHTML('afterbegin', html);
       sec.hidden = false;
-    });
-    document.addEventListener('click', e => {
-      const x = e.target.closest('[data-idiot-x]');
-      if (!x) return;
-      const card = x.closest('#idiot-card');
-      try { localStorage.setItem(IDIOT_HIDE, card.dataset.id); localStorage.setItem(IDIOT_HIDE + '-at', String(Date.now())); } catch (err) {}
-      card.remove();
-      if (!sec.querySelector('.notice-card')) sec.hidden = true;
-    });
-    // "Show again" under You > Settings > Hidden cards.
-    addEventListener('rl-settings', async () => {
-      if (document.getElementById('idiot-card')) return;
-      const html = await idiotCard();
-      if (!html || document.getElementById('idiot-card')) return;
-      let stack = sec.querySelector('.notice-stack');
-      if (!stack) { sec.innerHTML = '<div class="notice-stack"></div>'; stack = sec.querySelector('.notice-stack'); }
-      const before = document.getElementById('vote-card');
-      if (before) before.insertAdjacentHTML('beforebegin', html); else stack.insertAdjacentHTML('beforeend', html);
-      sec.hidden = false;
-    });
-    document.addEventListener('click', async e => {
-      const b = e.target.closest('[data-idiot]');
-      if (!b) return;
-      b.disabled = true;
-      const res = await fetch(WORKER_URL + '/idiot/vote', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ id: b.dataset.idiotId, m: b.dataset.idiot }) }).catch(() => null);
-      const card = document.getElementById('idiot-card');
-      if (card) card.outerHTML = await idiotCard() || '';
-      if (!res || !res.ok) b.disabled = false;
     });
     document.addEventListener('click', async e => {
       const b = e.target.closest('[data-vote]');
@@ -117,8 +58,8 @@
     fetch(WORKER_URL + '/site-info').then(r => r.ok ? r.json() : null).then(async info => {
       if (!info) return;
       if (info.lore && typeof loreFromSite === 'function') loreFromSite(info.lore);
-      const [vote, idiot, bets] = await Promise.all([info.poll ? voteCard(info.poll.id) : '', idiotCard(), typeof RLBets !== 'undefined' ? RLBets.liveCard() : '']);
-      const html = (info.announcement ? card('Announcement', '', info.announcement.text) : '') + bets + idiot + vote + (info.draft ? draft(info.draft.at) : '');
+      const [vote, bets] = await Promise.all([info.poll ? voteCard(info.poll.id) : '', typeof RLBets !== 'undefined' ? RLBets.liveCard() : '']);
+      const html = (info.announcement ? card('Announcement', '', info.announcement.text) : '') + bets + vote + (info.draft ? draft(info.draft.at) : '');
       if (!html) return;
       sec.innerHTML = `<div class="notice-stack">${html}</div>`;
       sec.hidden = false;

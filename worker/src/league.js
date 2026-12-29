@@ -6,23 +6,19 @@
  *   lore        { eggs: [{ t, on }], pin: { t, until } | null }
  *               League Lore's easter eggs, editable from a phone (#18).
  *               Until the first save the dashboard keeps its built-in list.
- *   column_fix  { hidden: [id], edits: { id: { headline, dek } } }
- *               The Column's quick fixes (#19): pull one down, fix its
- *               headline or dek. column.json itself is untouched.
  *   poll        { id, q, options, closes, closed, by, at, votes: { manager: i } }
  *   polls_past  the last ten closed polls (#20)
  *   push_later  [{ id, at, title, body, to, url, by }] (#23), sent by the cron
  *
  * POST /admin actions (admin.js passes anything it doesn't know here):
  *   lore_get / lore_set { eggs, pin }
- *   column_get / column_set { id, hidden?, headline?, dek? }
  *   poll_create { q, options, closes } / poll_close / poll_get
  *   push_later { title, body, to, url, at } / push_scheduled / push_cancel { id }
  * Public:
  *   GET /polls        the open (or last closed) poll, its counts and who voted;
  *                     with a signed-in key, your own vote
  *   POST /polls/vote  { id, choice } signed in
- *   siteExtras()      what /site-info adds: lore, column fixes, an open poll
+ *   siteExtras()      what /site-info adds: lore, an open poll
  */
 import { sessionManager } from "./auth.js";
 import { getSetting, logAction, setSetting } from "./roles.js";
@@ -43,34 +39,6 @@ async function loreSet(env, body, who) {
   await setSetting(env, "lore", { eggs, pin, by: who || "PIN", at: Date.now() });
   await logAction(env, who, "lore", pin ? `Pinned a League Lore line: ${pin.t.replace(/<[^>]+>/g, "").slice(0, 60)}` : `Saved League Lore's easter eggs (${eggs.filter((e) => e.on).length} on)`);
   return { status: 200, body: { ok: true } };
-}
-
-// ---------- The Column (#19) ----------
-async function columnGet(env) {
-  return { status: 200, body: { fix: await getSetting(env, "column_fix", { hidden: [], edits: {} }) } };
-}
-async function columnSet(env, body, who) {
-  const id = text(body.id, 80);
-  if (!id) return fail(400, "no_id");
-  const fix = await getSetting(env, "column_fix", { hidden: [], edits: {} });
-  fix.hidden = fix.hidden || []; fix.edits = fix.edits || {};
-  const said = [];
-  if (typeof body.hidden === "boolean") {
-    fix.hidden = fix.hidden.filter((x) => x !== id);
-    if (body.hidden) fix.hidden.push(id);
-    said.push(body.hidden ? "pulled down" : "put back up");
-  }
-  for (const k of ["headline", "dek"]) {
-    if (body[k] === undefined) continue;
-    const v = text(body[k], 300);
-    const e = fix.edits[id] || (fix.edits[id] = {});
-    if (v) e[k] = v; else delete e[k];
-    if (!Object.keys(e).length) delete fix.edits[id];
-    said.push(v ? `fixed its ${k}` : `reset its ${k}`);
-  }
-  await setSetting(env, "column_fix", fix);
-  await logAction(env, who, "column", `The Column ${id}: ${said.join(", ") || "no change"}`);
-  return { status: 200, body: { ok: true, fix } };
 }
 
 // ---------- League votes (#20) ----------
@@ -175,11 +143,10 @@ export async function sendScheduledPushes(env) {
 
 // ---------- What /site-info adds ----------
 export async function siteExtras(env) {
-  const [lore, fix, p] = await Promise.all([getSetting(env, "lore"), getSetting(env, "column_fix"), getSetting(env, "poll")]);
+  const [lore, p] = await Promise.all([getSetting(env, "lore"), getSetting(env, "poll")]);
   const pin = lore && lore.pin && (!lore.pin.until || lore.pin.until >= etDay()) ? lore.pin.t : null;
   return {
     lore: lore ? { eggs: lore.eggs.filter((e) => e.on).map((e) => e.t), pin } : null,
-    columnFix: fix || null,
     poll: p && !p.closed ? { id: p.id, q: p.q } : null,
   };
 }
@@ -189,8 +156,6 @@ export async function leagueAdmin(env, body, who) {
   switch (body.action) {
     case "lore_get": return loreGet(env);
     case "lore_set": return loreSet(env, body, who);
-    case "column_get": return columnGet(env);
-    case "column_set": return columnSet(env, body, who);
     case "poll_create": return pollCreate(env, body, who);
     case "poll_close": return pollClose(env, who);
     case "poll_get": return pollGet(env);

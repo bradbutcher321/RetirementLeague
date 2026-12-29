@@ -34,7 +34,6 @@ import { cached } from "./cache.js";
 import { fetchPlaylist, hiddenVideos, playlistId, playlists } from "./videos.js";
 import { feedbackAdmin, feedbackNew } from "./feedback.js";
 import { leagueAdmin, siteExtras } from "./league.js";
-import { idiotExtras } from "./idiot.js";
 
 const REPO = "bradbutcher321/RetirementLeague";
 const WORKFLOWS = {
@@ -54,8 +53,8 @@ const text = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 export async function siteInfo(env) {
   const [ann, draft] = await Promise.all([getSetting(env, "announcement"), getSetting(env, "draft")]);
   const live = ann && ann.text && (!ann.until || ann.until >= etDay());
-  const [extra, idiot] = await Promise.all([siteExtras(env).catch(() => ({})), idiotExtras(env).catch(() => ({}))]);
-  return { announcement: live ? { text: ann.text, until: ann.until || null } : null, draft: draft && draft.at ? { at: draft.at } : null, ...extra, ...idiot };
+  const extra = await siteExtras(env).catch(() => ({}));
+  return { announcement: live ? { text: ann.text, until: ann.until || null } : null, draft: draft && draft.at ? { at: draft.at } : null, ...extra };
 }
 
 async function overview(env, body) {
@@ -280,7 +279,7 @@ async function adminRoute(request, env) {
   }
   if (a.startsWith("videos_")) return videos(env, body, who);
   if (a.startsWith("feedback_")) return feedbackAdmin(env, body, who);
-  // Audit X's tools (league.js): lore, column fixes, votes, send later.
+  // Audit X's tools (league.js): lore, votes, send later.
   const more = await leagueAdmin(env, body, who);
   if (more) return more;
   return fail(400, "bad_action");
