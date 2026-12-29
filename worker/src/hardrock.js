@@ -80,6 +80,14 @@ const BET_MARKETS = {
   Goals: { key: "player_goals", types: ["FT:PROPG", ...[2, 3, 4].map((n) => `FT:PROPALTGOALS${n}`)] },
   "Shots on Goal": { key: "player_shots_on_goal", types: ["FT:PROPS", ...[1, 2, 3, 4, 5, 6, 7, 8].map((n) => `FT:PROPALTSHOTS${n}`)] },
   Saves: { key: "player_total_saves", types: ["FT:PROPSV"] },
+  // Yes-only bets (yn): a player's Yes price, no line.
+  "First TD": { key: "player_1st_td", types: ["FT:PROP1STTD"], yn: true },
+  "Last TD": { key: "player_last_td", types: ["FT:PROPLSTTD"], yn: true },
+  "TD Both Halves": { key: "player_td_both_halves", types: ["FT:PROPBHATD"], yn: true },
+  "Double Double": { key: "player_double_double", types: ["FT:PROPDD"], yn: true },
+  "Triple Double": { key: "player_triple_double", types: ["FT:PROPTD"], yn: true },
+  "First Basket": { key: "player_first_basket", types: ["FT:PROPFS"], yn: true },
+  "First Goal": { key: "player_goal_scorer_first", types: ["FT:PROP1STGS"], yn: true },
   // Soccer (Hard Rock takes the Over only)
   Shots: { key: "player_shots", types: ["FT:SHOTOU"] },
   "Shots on Target": { key: "player_shots_on_target", types: ["FT:SHOTONOU"] },
@@ -87,10 +95,10 @@ const BET_MARKETS = {
 /** The player bets Hard Rock takes in each sport (none for college football
  * or college basketball), in the order the board lists them. */
 export const PROP_BETS = {
-  NFL: ["Anytime TD", "Receiving Yards", "Receptions", "Rushing Yards", "Total Yards", "Rushing Attempts", "Passing Yards", "Passing TD",
+  NFL: ["Anytime TD", "First TD", "Last TD", "TD Both Halves", "Receiving Yards", "Receptions", "Rushing Yards", "Total Yards", "Rushing Attempts", "Passing Yards", "Passing TD",
     "Pass Completions", "Pass Attempts", "Interceptions", "Pass + Rush Yards", "Longest Reception", "Longest Rush"],
-  NBA: ["Player Points", "Rebounds", "Assists", "Threes Made", "Pts + Reb + Ast", "Pts + Reb", "Pts + Ast", "Reb + Ast", "Steals", "Blocks", "Steals + Blocks"],
-  NHL: ["Goals", "Shots on Goal", "Assists", "Player Points", "Saves"],
+  NBA: ["Double Double", "Triple Double", "First Basket", "Player Points", "Rebounds", "Assists", "Threes Made", "Pts + Reb + Ast", "Pts + Reb", "Pts + Ast", "Reb + Ast", "Steals", "Blocks", "Steals + Blocks"],
+  NHL: ["First Goal", "Goals", "Shots on Goal", "Assists", "Player Points", "Saves"],
   Futbol: ["Shots on Target", "Shots"],
   MLB: ["Home Runs"],
 };
@@ -214,6 +222,11 @@ export function toMarkets(raw, cfg, lad, bets = []) {
       const player = String(m.name || "").split(" - ")[0].trim();
       if (!player) continue;
       const n = /ALTPROPTTD(\d)$/.exec(t);
+      if (b.yn) {
+        const yes = m.selections.find((s) => /^yes$/i.test(s.type || s.name)), price = priceOf(lad, yes);
+        if (price != null) (by.get(player) || by.set(player, new Map()).get(player)).set(0, { Yes: price });
+        continue;
+      }
       for (const s of m.selections) {
         const price = priceOf(lad, s), point = tail(s.name) ?? tail(` ${String(m.subtype || "").split("#")[1] || ""}`);
         if (price == null || point == null) continue;
@@ -227,6 +240,7 @@ export function toMarkets(raw, cfg, lad, bets = []) {
     for (const [player, lines] of by) {
       const rows = [...lines].map(([point, r]) => ({ point, r, g: r.Over != null && r.Under != null ? Math.abs(dec(r.Over) - dec(r.Under)) : 1e9 })).sort((x, y) => x.g - y.g);
       for (const { point, r } of rows) {
+        if (b.yn) { outcomes.push({ name: "Yes", description: player, price: r.Yes }); continue; }
         if (bet === "Anytime TD") { if (r.Over != null) outcomes.push({ name: "Yes", description: player, price: r.Over }); continue; }
         for (const k of ["Over", "Under"]) if (r[k] != null) outcomes.push({ name: k, description: player, price: r[k], point });
       }
@@ -271,7 +285,8 @@ export async function eventMarkets(env, sport, id, bets = []) {
 
 /** Every player bet Hard Rock has on one game, by player:
  * { teams: [a, b], players: [{ n, t, td, s }] } -- t is the player's team (0
- * or 1 in teams), td his [1+, 2+, 3+] touchdown prices (football only), and
+ * or 1 in teams), td his [1+, 2+, 3+] touchdown prices (football only), yn
+ * his yes-only bets as [bet, price], and
  * s one [bet, lines, main] per over/under: lines are [line, over, under]
  * from the lowest line up (a side Hard Rock doesn't take is null), main the
  * index of its main line. */
@@ -290,7 +305,7 @@ export async function eventPlayers(env, sport, id) {
     if (side && player && types.includes(m.type) && !team.has(player)) team.set(player, side[1] === "A" ? 0 : 1);
   }
   const by = new Map();
-  const row = (n) => by.get(n) || by.set(n, { n, t: team.get(n) ?? 0, td: [null, null, null], s: [] }).get(n);
+  const row = (n) => by.get(n) || by.set(n, { n, t: team.get(n) ?? 0, td: [null, null, null], yn: [], s: [] }).get(n);
   const markets = toMarkets(ev.markets, cfg, lad, bets);
   for (const bet of bets) {
     const m = markets.find((x) => x.key === BET_MARKETS[bet].key);
@@ -300,6 +315,7 @@ export async function eventPlayers(env, sport, id) {
       for (const k of [2, 3]) for (const o of (markets.find((x) => x.key === `player_tds_${k}`) || { outcomes: [] }).outcomes) row(o.description).td[k - 1] ??= o.price;
       continue;
     }
+    if (BET_MARKETS[bet].yn) { for (const o of m.outcomes) row(o.description).yn.push([bet, o.price]); continue; }
     const lines = new Map();   // player -> point -> [point, over, under]
     for (const o of m.outcomes) {
       const pts = lines.get(o.description) || lines.set(o.description, new Map()).get(o.description);

@@ -73,7 +73,7 @@ export const BET_TYPES = ["Money Line", "Spread", "Alt Spread", "1st Half Spread
   "Other"];
 const TEAM_LINE_VS = ["Spread", "Alt Spread", "1st Half Spread"];
 const TOTAL_VS = ["Total Points", "Total Goals", "Total Rounds"];
-const PLAYER_ONLY = ["Anytime TD", "Coin Toss"];
+const PLAYER_ONLY = ["Anytime TD", "Coin Toss", "First TD", "Last TD", "TD Both Halves", "Double Double", "Triple Double", "First Basket", "First Goal"];
 
 // ---------- Eastern time ----------
 const ET = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit",
@@ -509,7 +509,7 @@ async function espnGame(sport, id) {
  * line Hard Rock has for that side now (for the report). */
 function priceIn(market, l, team) {
   const line = l.line === "" ? null : Number(l.line);
-  const side = l.bet_type === "Anytime TD" ? "Yes" : l.side;
+  const side = PLAYER_ONLY.includes(l.bet_type) ? "Yes" : l.side;
   const player = fold(String(l.player_prop || "").replace(/^\d+x\s+/i, ""));
   const mine = (market.outcomes || []).filter((o) => TEAM_BETS.includes(l.bet_type) ? fold(o.name) === fold(team)
     : GAME_BETS.includes(l.bet_type) ? o.name === side

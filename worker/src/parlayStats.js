@@ -16,7 +16,7 @@ const VS_ONLY = new Set(["Money Line"]);
 const TOTAL_VS = new Set(["Total Points", "Total Goals", "Total Rounds"]);
 const PLAYER_OU = new Set(["Receiving Yards", "Passing TD", "Home Runs", "Player Points", "Interceptions", "Total Yards", "Receptions", "Passing Yards",
   "Rushing Yards", "Rushing Attempts", "Pass Attempts", "Pass Completions", "Pass + Rush Yards", "Longest Reception", "Longest Rush", "Rebounds", "Assists", "Threes Made", "Steals", "Blocks", "Pts + Reb", "Pts + Ast", "Pts + Reb + Ast", "Reb + Ast", "Steals + Blocks", "Goals", "Shots on Goal", "Saves", "Shots", "Shots on Target"]);
-const PLAYER_ONLY = new Set(["Anytime TD", "Coin Toss"]);
+const PLAYER_ONLY = new Set(["Anytime TD", "Coin Toss", "First TD", "Last TD", "TD Both Halves", "Double Double", "Triple Double", "First Basket", "First Goal"]);
 export const SACKO_COST = 20;
 const GRADED = new Set(["Win", "Loss"]);
 // A Void leg (a DNP, or one the commissioner voided) came off the slip: it

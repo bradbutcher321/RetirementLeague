@@ -16,6 +16,8 @@
     'ml': 'Money Line', 'money line': 'Money Line',
     'spread': 'Spread', 'alt spread': 'Alt Spread', '1st half spread': '1st Half Spread',
     'anytime td': 'Anytime TD',
+    'first td': 'First TD', 'last td': 'Last TD', 'td both halves': 'TD Both Halves', 'double double': 'Double Double', 'triple double': 'Triple Double', 'first basket': 'First Basket', 'first goal': 'First Goal',
+    'first td scorer': 'First TD', 'last td scorer': 'Last TD', 'first goalscorer': 'First Goal', 'first goal scorer': 'First Goal',
     'total points': 'Total Points', 'total goals': 'Total Goals', 'total rounds': 'Total Rounds',
     'receiving yards': 'Receiving Yards', 'receiving yds': 'Receiving Yards', 'rec yards': 'Receiving Yards',
     'rec yds': 'Receiving Yards',
@@ -63,7 +65,7 @@
     'Interceptions', 'Total Yards', 'Receptions', 'Passing Yards',
     'Rushing Yards', 'Rushing Attempts', 'Pass Attempts', 'Pass Completions', 'Pass + Rush Yards', 'Longest Reception', 'Longest Rush', 'Rebounds', 'Assists', 'Threes Made', 'Steals',
     'Blocks', 'Pts + Reb', 'Pts + Ast', 'Pts + Reb + Ast', 'Reb + Ast', 'Steals + Blocks', 'Goals', 'Shots on Goal', 'Saves', 'Shots', 'Shots on Target']);
-  const PLAYER_ONLY = new Set(['Anytime TD', 'Coin Toss']);
+  const PLAYER_ONLY = new Set(['Anytime TD', 'Coin Toss', 'First TD', 'Last TD', 'TD Both Halves', 'Double Double', 'Triple Double', 'First Basket', 'First Goal']);
 
   const RE = {
     teamLineVs: /^(.+?)\s+([+-]\d+(?:\.\d+)?)\s+vs\.?\s+(.+)$/i,
@@ -216,6 +218,8 @@
     'Reb + Ast': ['NBA', 'NCAAM'],
     'Steals + Blocks': ['NBA', 'NCAAM'],
     'Goals': ['NHL'], 'Shots on Goal': ['NHL'], 'Saves': ['NHL'],
+    'First TD': ['NFL', 'NCAAF'], 'Last TD': ['NFL', 'NCAAF'], 'TD Both Halves': ['NFL', 'NCAAF'],
+    'Double Double': ['NBA', 'NCAAM'], 'Triple Double': ['NBA', 'NCAAM'], 'First Basket': ['NBA', 'NCAAM'], 'First Goal': ['NHL'],
   };
   const NICKNAME_TO_FORMAL = {
     matt: 'matthew', mike: 'michael', chris: 'christopher', nick: 'nicholas', josh: 'joshua', sam: 'samuel',

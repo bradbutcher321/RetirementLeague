@@ -15,7 +15,7 @@
  * pick: a picks row ({ sport, bet_type, team, opponent, player_prop, line,
  * side, gametime, game_id }).
  */
-import { INDIVIDUAL_SPORTS, abbrevOf, eventById, findEvent, findIndividual, gameState, halfScores, locateProp, toNum } from "./parlayEspn.js";
+import { INDIVIDUAL_SPORTS, TEN_PLUS, abbrevOf, eventById, findEvent, findIndividual, gameState, halfScores, locateProp, toNum } from "./parlayEspn.js";
 
 const TEAM_LINE_VS = new Set(["Spread", "Alt Spread", "1st Half Spread"]);
 const VS_ONLY = new Set(["Money Line"]);
@@ -24,7 +24,7 @@ const PLAYER_OU = new Set(["Receiving Yards", "Passing TD", "Home Runs", "Player
   "Rushing Yards", "Rushing Attempts", "Pass Attempts", "Pass Completions", "Pass + Rush Yards", "Longest Reception", "Longest Rush", "Rebounds", "Assists", "Threes Made", "Steals", "Blocks", "Pts + Reb", "Pts + Ast", "Pts + Reb + Ast", "Reb + Ast", "Steals + Blocks", "Goals", "Shots on Goal", "Saves", "Shots", "Shots on Target"]);
 const SCORE_BET_TYPES = new Set([...[...TEAM_LINE_VS].filter((b) => b !== "1st Half Spread"), ...VS_ONLY, ...TOTAL_VS]);
 const HALF_SCORE_BET_TYPES = new Set(["1st Half Spread"]);
-const PROP_BINARY = new Set(["Anytime TD"]);
+const PROP_BINARY = new Set(["Anytime TD", "First TD", "Last TD", "TD Both Halves", "Double Double", "Triple Double", "First Basket", "First Goal"]);
 export const PROP_BET_TYPES = new Set([...PLAYER_OU, ...PROP_BINARY]);
 export const GRADABLE = new Set([...SCORE_BET_TYPES, ...HALF_SCORE_BET_TYPES, ...PROP_BET_TYPES]);
 const MULTI = /^(\d+)x\s+(.+)$/i;
@@ -73,7 +73,8 @@ function wonAlready(bet, total, need, line, side) {
   const l = parseSigned(line);
   return side === "Over" && l != null && total > l;
 }
-const propTarget = (prop) => { const m = String(prop).match(MULTI); return m ? [Number(m[1]), m[2]] : [1, prop]; };
+// [how many it takes, the player]: "2x Name" takes two touchdowns, a double double two columns at 10.
+const propTarget = (prop, bet) => { const m = String(prop).match(MULTI); return m ? [Number(m[1]), m[2]] : [TEN_PLUS[bet] || 1, prop]; };
 const tone = (outcome) => (outcome === "Win" ? "up" : outcome === "Loss" ? "down" : null);
 
 /** The game a team leg is on: its id first (Parlay Legs saved it), else the Python's search. */
@@ -91,7 +92,7 @@ export async function gradeLeg(ctx, p) {
   if (!GRADABLE.has(bet)) return { outcome: null, why: `'${bet}' isn't auto-gradable (ESPN doesn't report a Coin Toss)` };
   if (PROP_BET_TYPES.has(bet)) {
     if (!p.player_prop) return { outcome: null, why: "missing Player Prop" };
-    const [need, name] = propTarget(p.player_prop);
+    const [need, name] = propTarget(p.player_prop, bet);
     const loc = await locateProp(ctx, name, bet, p.sport, p.gametime, true, p.game_id);
     // A player who didn't play voids the leg, the way the book does: it comes off the slip.
     if (loc && loc.dnp) return { outcome: "Void", detail: `${p.player_prop}: DNP` };
@@ -139,7 +140,7 @@ export async function liveLeg(ctx, p) {
   if (!bet || !p.gametime) return { live: null, matchup: null };
   if (PROP_BET_TYPES.has(bet)) {
     if (!p.player_prop) return { live: null, matchup: null };
-    const [need, name] = propTarget(p.player_prop);
+    const [need, name] = propTarget(p.player_prop, bet);
     const loc = await locateProp(ctx, name, bet, p.sport, p.gametime, false, p.game_id);
     if (!loc || !loc.teamC || !loc.oppC) return { live: null, matchup: null };
     const st = gameState(loc.comp, loc.teamC, loc.oppC);

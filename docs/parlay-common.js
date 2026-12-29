@@ -19,6 +19,7 @@ const TOTAL_BET_TYPES = new Set(['Total Points', 'Total Goals', 'Total Rounds'])
 // -- parlay_note_parser.py's PLAYER_OU plus PLAYER_ONLY.
 const PLAYER_BET_TYPES = new Set(['Receiving Yards', 'Passing TD', 'Home Runs', 'Player Points',
   'Interceptions', 'Total Yards', 'Receptions', 'Passing Yards', 'Anytime TD', 'Coin Toss',
+  'First TD', 'Last TD', 'TD Both Halves', 'Double Double', 'Triple Double', 'First Basket', 'First Goal',
   'Rushing Yards', 'Rushing Attempts', 'Pass Attempts', 'Pass Completions', 'Pass + Rush Yards', 'Longest Reception', 'Longest Rush', 'Rebounds', 'Assists', 'Threes Made', 'Steals',
   'Blocks', 'Pts + Reb', 'Pts + Ast', 'Pts + Reb + Ast', 'Reb + Ast', 'Steals + Blocks', 'Goals', 'Shots on Goal', 'Saves', 'Shots', 'Shots on Target']);
 const isTotalBet = p => TOTAL_BET_TYPES.has(betTypeOf(p));

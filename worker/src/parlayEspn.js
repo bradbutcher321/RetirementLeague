@@ -65,6 +65,8 @@ const BET_TYPE_SPORTS = {
   Rebounds: ["NBA", "NCAAM"], Assists: ["NBA", "NCAAM", "NHL"], "Threes Made": ["NBA", "NCAAM"], Steals: ["NBA", "NCAAM"], Blocks: ["NBA", "NCAAM"],
   "Pts + Reb": ["NBA", "NCAAM"], "Pts + Ast": ["NBA", "NCAAM"], "Pts + Reb + Ast": ["NBA", "NCAAM"], "Reb + Ast": ["NBA", "NCAAM"], "Steals + Blocks": ["NBA", "NCAAM"],
   Goals: ["NHL"], "Shots on Goal": ["NHL"], Saves: ["NHL"],
+  "First TD": ["NFL", "NCAAF"], "Last TD": ["NFL", "NCAAF"], "TD Both Halves": ["NFL", "NCAAF"],
+  "Double Double": ["NBA", "NCAAM"], "Triple Double": ["NBA", "NCAAM"], "First Basket": ["NBA", "NCAAM"], "First Goal": ["NHL"],
 };
 const NICKNAME_TO_FORMAL = {
   matt: "matthew", mike: "michael", chris: "christopher", nick: "nicholas", josh: "joshua", sam: "samuel", alex: "alexander", will: "william",
@@ -107,10 +109,19 @@ export const PROP_STAT_SPECS = {
   Goals: [["G", null]],
   "Shots on Goal": [["S", null]],
   Saves: [["SV", null]],
+  // Counted, not added: how many of these reached 10 (see TEN_PLUS).
+  "Double Double": [["PTS", null], ["REB", null], ["AST", null], ["STL", null], ["BLK", null]],
+  "Triple Double": [["PTS", null], ["REB", null], ["AST", null], ["STL", null], ["BLK", null]],
   // Soccer, from the match's lineups (see rosterBlocks).
   Shots: [["SHOT", null]],
   "Shots on Target": [["SOG", null]],
 };
+
+/** Yes-only bets a box score settles by counting: the bet -> how many of its
+ * columns must reach 10. */
+export const TEN_PLUS = { "Double Double": 2, "Triple Double": 3 };
+/** Yes-only bets settled by who scored, from the game's scoring plays (see playStat). */
+const PLAY_BETS = new Set(["First TD", "Last TD", "TD Both Halves", "First Basket", "First Goal"]);
 
 export const toNum = (v) => { const n = typeof v === "number" ? v : v == null || v === "" ? NaN : Number(v); return Number.isFinite(n) ? n : null; };
 
@@ -389,7 +400,7 @@ export function readPropStat(block, player, betType) {
     if (hinted.length) groups = hinted;
     let value = null;
     for (const g of groups) { const x = statValue(g, label, part); if (x != null) { value = x; break; } }
-    if (value != null) total += value;
+    if (value != null) total += TEN_PLUS[betType] ? (value >= 10 ? 1 : 0) : value;
   }
   if (!found) {
     found = (block.statistics || []).some((g) => (g.athletes || []).some((a) => targets.has(foldName((a.athlete || {}).displayName || ""))));
@@ -413,11 +424,29 @@ export function boxBlocks(summary) {
   const box = ((summary && summary.boxscore) || {}).players || [];
   return box.length ? box : rosterBlocks(summary);
 }
+/** 1 when a who-scored bet has come in, else 0. Every scoring play's text
+ * opens with the scorer ("Emeka Egbuka 4 Yd pass from Baker Mayfield",
+ * "Tyler Bertuzzi Goal (9)", "Jabari Smith Jr. makes 26-foot..."). A last
+ * touchdown isn't known until the game is over. */
+function playStat(summary, player, betType) {
+  const targets = [foldName(player)];
+  const v = nicknameVariant(player);
+  if (v) targets.push(foldName(v));
+  const by = (p) => { const t = foldName((p && p.text) || ""); return targets.some((n) => n && t.startsWith(n + " ")); };
+  const s = summary || {};
+  if (betType === "First Basket") return by((s.plays || []).find((p) => p.scoringPlay)) ? 1 : 0;
+  if (betType === "First Goal") return by((s.plays || []).find((p) => p.scoringPlay && ((p.period || {}).number || 1) <= 4)) ? 1 : 0;
+  const tds = (s.scoringPlays || []).filter((p) => (p.type || {}).abbreviation === "TD");
+  if (betType === "First TD") return by(tds[0]) ? 1 : 0;
+  if (betType === "Last TD") return ((((s.header || {}).competitions || [])[0] || {}).status || {}).type?.completed && by(tds[tds.length - 1]) ? 1 : 0;
+  const half = (late) => tds.some((p) => by(p) && (((p.period || {}).number || 1) > 2) === late);
+  return half(false) && half(true) ? 1 : 0;
+}
 export function propFromSummary(summary, player, betType) {
   const out = [];
   for (const block of boxBlocks(summary)) {
     const [total, found] = readPropStat(block, player, betType);
-    if (found) out.push([total, block]);
+    if (found) out.push([PLAY_BETS.has(betType) ? playStat(summary, player, betType) : total, block]);
   }
   return out;
 }
@@ -455,7 +484,7 @@ export async function locateProp(ctx, player, betType, sport, gametime, requireF
       if (!requireFinal || ((comp.status || {}).type || {}).completed) {
         const s = await fetchSummary(ctx, path, event.id);
         const block = boxBlocks(s).find((b) => (b.team || {}).abbreviation === (teamC.team || {}).abbreviation);
-        if (block) { const [total, found] = readPropStat(block, player, betType); if (found) return { comp, teamC, oppC, total, found: true }; }
+        if (block) { const [total, found] = readPropStat(block, player, betType); if (found) return { comp, teamC, oppC, total: PLAY_BETS.has(betType) ? playStat(s, player, betType) : total, found: true }; }
       }
     }
   }

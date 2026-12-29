@@ -299,7 +299,7 @@
 
 <script src="nav.js?v=b473e35a"></script>
 <script src="page-common.js?v=dc77d7c7"></script>
-<script src="parlay-note.js?v=ebdd38e2"></script>
+<script src="parlay-note.js?v=7912f7ea"></script>
 <script>
   const WORKER_URL = 'https://retirement-league-refresh-proxy.bradbutcher321.workers.dev';
   const ESPN = 'https://site.web.api.espn.com/apis/site/v2/sports';
@@ -314,6 +314,10 @@
   // "Total Yards" is the sheet's name for rushing + receiving yards; the
   // page uses Hard Rock's.
   const PROP_LABEL = { 'Total Yards': 'Rush + Rec Yards', 'Player Points': 'Points', 'Passing TD': 'Passing TDs' };
+  // Yes-only bets beside Anytime TD: a player and a price, no line.
+  const YES_BETS = ['First TD', 'Last TD', 'TD Both Halves', 'Double Double', 'Triple Double', 'First Basket', 'First Goal'];
+  const isYes = b => b === 'Anytime TD' || YES_BETS.includes(b);
+  const YES_LABEL = { 'TD Both Halves': 'Both halves', 'Double Double': 'Dbl double', 'Triple Double': 'Trpl double' };
   // A bet in a few letters, for the line under a player's name.
   const PROP_SHORT = { 'Receiving Yards': 'Rec', Receptions: 'Catches', 'Rushing Yards': 'Rush', 'Total Yards': 'Rush+Rec', 'Rushing Attempts': 'Carries',
     'Passing Yards': 'Pass', 'Passing TD': 'Pass TD', 'Pass Completions': 'Comp', 'Pass Attempts': 'Att', Interceptions: 'INT', 'Pass + Rush Yards': 'Pass+Rush',
@@ -362,7 +366,7 @@
     if (l.bet_type === 'Money Line') return `${l.bet_type}: ${l.team} vs. ${l.opponent}`;
     if (['Total Points', 'Total Goals', 'Total Rounds'].includes(l.bet_type)) return `${l.bet_type}: ${l.side} ${l.line} ${l.team} vs. ${l.opponent}`;
     if (l.bet_type === 'Other') return l.player_prop;
-    if (['Anytime TD', 'Coin Toss'].includes(l.bet_type)) return `${l.bet_type}: ${l.player_prop}`;
+    if (l.bet_type === 'Coin Toss' || isYes(l.bet_type)) return `${l.bet_type}: ${l.player_prop}`;
     return `${l.bet_type}: ${l.side} ${l.line} ${l.player_prop}`;
   }
   // pickText with the button's name for the bet ("Rush + Rec Yards"), for
@@ -400,7 +404,7 @@
     const leg = { sport: g.sport, game_id: g.id, gametime: g.t, bet_type: bet, team: '', opponent: '', player_prop: '', line: '', side: '' };
     if (bet === 'Money Line' || bet === 'Spread') Object.assign(leg, { team: tm(g, side), opponent: tm(g, 1 - side) });
     else if (FAMILY[bet] === 'total') Object.assign(leg, { team: g.a, opponent: g.h, side });
-    else Object.assign(leg, { player_prop: bet === 'Anytime TD' && st.tds > 1 && player === st.player ? `${st.tds}x ${player}` : player || '', side: bet === 'Anytime TD' ? '' : side || '' });
+    else Object.assign(leg, { player_prop: bet === 'Anytime TD' && st.tds > 1 && player === st.player ? `${st.tds}x ${player}` : player || '', side: isYes(bet) ? '' : side || '' });
     return leg;
   }
   const blocker = leg => {
@@ -418,12 +422,12 @@
     else if (bet === 'Spread') [st.line, st.odds] = [o.sp[i][0] || '', o.sp[i][1] ?? ''];
     else if (FAMILY[bet] === 'total') [st.line, st.odds] = [o.tot[i][0] || '', o.tot[i][1] ?? ''];
   }
-  const needsLine = () => st.bet && st.bet !== 'Money Line' && st.bet !== 'Anytime TD';
+  const needsLine = () => st.bet && st.bet !== 'Money Line' && !isYes(st.bet);
   function draft(){
     if (st.typed) return st.text.trim() ? { typed: st.text.trim(), odds: num(st.odds) } : null;
     const g = byId(st.gid);
     if (!g || !st.bet) return null;
-    if (isProp(st.bet) && (!st.player || (st.bet !== 'Anytime TD' && !st.side))) return null;
+    if (isProp(st.bet) && (!st.player || (!isYes(st.bet) && !st.side))) return null;
     if (!isProp(st.bet) && st.side == null) return null;
     return { ...legFor(g, st.bet, st.side, st.player), line: needsLine() ? String(st.line).trim() : '', odds: num(st.odds) };
   }
@@ -457,6 +461,7 @@
   // line, or any other line it offers), or null if it has none there.
   function hrAt(g){
     if (st.bet === 'Anytime TD'){ const p = playerOf(g, st.player); return (p && p.td[st.tds - 1]) ?? null; }
+    if (isYes(st.bet)){ const p = playerOf(g, st.player), y = p && p.yn.find(x => x[0] === st.bet); return y ? y[1] : null; }
     const line = num(st.line);
     if (line == null && st.bet !== 'Money Line') return null;
     if (isProp(st.bet)){
@@ -478,7 +483,7 @@
     const p = hrAt(g);
     if (p != null) return num(st.odds) === p ? 'Hard Rock line' : `Hard Rock has ${fmtOdds(p)} for this`;
     if (!prop && g.odds && g.odds.src === 'DK') return 'DraftKings line (couldn\'t reach Hard Rock)';
-    if (st.bet === 'Anytime TD') return 'Hard Rock has no price for this: type the odds from your book';
+    if (isYes(st.bet)) return 'Hard Rock has no price for this: type the odds from your book';
     return needsLine() && String(st.line).trim() && (prop ? betOf(g, st.player, st.bet) : g.odds && g.odds.src === 'HR')
       ? 'Hard Rock doesn\'t offer this line: type the odds from your book' : 'Hard Rock has no line for this: type the line and odds from your book';
   }
@@ -721,7 +726,7 @@
     try {
       if (!g.ev) throw new Error('no event');
       const d = await fetch(`${WORKER_URL}/legs/players?sport=${encodeURIComponent(g.sport)}&event=${encodeURIComponent(g.ev)}`).then(r => r.json());
-      gamePlayers[g.id] = { teams: d.teams || [], players: sortPlayers(d.players || []), down: !!d.down };
+      gamePlayers[g.id] = { teams: d.teams || [], players: sortPlayers((d.players || []).map(p => ({ ...p, yn: p.yn || [] }))), down: !!d.down };
     } catch { gamePlayers[g.id] = { teams: [], players: [], down: true }; }
     // Found by name in the search box: straight to that player's page.
     const hit = st.gid === g.id && !st.player && st.pq ? gamePlayers[g.id].players.filter(p => fold(p.n) === fold(st.pq)) : [];
@@ -861,6 +866,13 @@
         if (v == null) return `<button type="button" class="pbet" disabled><span>${n}+ TD${n > 1 ? 's' : ''}</span><b>—</b></button>`;
         const stop = blocker({ ...legFor(g, 'Anytime TD', '', p.n), player_prop: n > 1 ? `${n}x ${p.n}` : p.n });
         return `<button type="button" class="pbet${st.bet === 'Anytime TD' && st.tds === n ? ' on' : ''}${stop ? ' taken' : ''}" data-tds="${n}"><span>${n}+ TD${n > 1 ? 's' : ''}</span><b>${fmtOdds(v)}</b>${who(stop)}</button>`;
+      }).join('')}</div>`;
+    }
+    // Yes-only bets: football's sit under the touchdown prices, the rest get their own row.
+    if (p.yn.length) {
+      h += `${p.td.some(v => v != null) ? '' : '<div class="pp-lab">Yes bets</div>'}<div class="pp-td" style="margin-top:6px">${p.yn.map(([bet, v]) => {
+        const stop = blocker(legFor(g, bet, '', p.n));
+        return `<button type="button" class="pbet${st.bet === bet ? ' on' : ''}${stop ? ' taken' : ''}" data-yn="${esc(bet)}"><span>${esc(YES_LABEL[bet] || bet)}</span><b>${fmtOdds(v)}</b>${who(stop)}</button>`;
       }).join('')}</div>`;
     }
     if (p.s.length) h += `<div class="pp-ou pp-lab" style="margin-bottom:0"><span>Over / under</span><span style="text-align:center">Line</span><span></span><span></span></div>`;
@@ -1073,6 +1085,7 @@
     else if (d.player){ Object.assign(st, { player: d.player, bet: null, side: null, tds: 1, line: '', odds: '', hr: false, step: {} }); const p = playerOf(g, d.player); if (p) st.team = p.t; }
     else if (d.act === 'players') Object.assign(st, { player: null, bet: null, side: null, tds: 1, line: '', odds: '', hr: false, step: {} });
     else if (d.tds){ const p = playerOf(g, st.player), v = p && p.td[Number(d.tds) - 1]; Object.assign(st, { bet: 'Anytime TD', tds: Number(d.tds), side: null, line: '', odds: v ?? '', hr: v != null }); }
+    else if (d.yn){ const p = playerOf(g, st.player), y = p && p.yn.find(x => x[0] === d.yn); if (!y) return; Object.assign(st, { bet: d.yn, tds: 1, side: null, line: '', odds: y[1], hr: true }); }
     else if (d.ou || d.step){
       // A price tap picks that bet at the line its row is on; a stepper moves
       // the row's line, and the pick with it when the pick is that bet.
@@ -1157,7 +1170,7 @@
   // The player over/unders the board added with Hard Rock's full list.
   const MORE_OU = ['Rushing Yards', 'Rushing Attempts', 'Pass Attempts', 'Pass Completions', 'Pass + Rush Yards', 'Longest Reception', 'Longest Rush', 'Rebounds', 'Assists',
     'Threes Made', 'Steals', 'Blocks', 'Pts + Reb', 'Pts + Ast', 'Pts + Reb + Ast', 'Reb + Ast', 'Steals + Blocks', 'Goals', 'Shots on Goal', 'Saves', 'Shots', 'Shots on Target'];
-  BET_TYPES.push(...MORE_OU);
+  BET_TYPES.push(...MORE_OU, ...YES_BETS);
   // Which boxes a bet type uses.
   const FIELDS_FOR = {};
   ['Spread', 'Alt Spread', '1st Half Spread'].forEach(b => { FIELDS_FOR[b] = ['team', 'opponent', 'line']; });
@@ -1165,7 +1178,7 @@
   ['Total Points', 'Total Goals', 'Total Rounds'].forEach(b => { FIELDS_FOR[b] = ['team', 'opponent', 'side', 'line']; });
   ['Receiving Yards', 'Passing TD', 'Home Runs', 'Player Points', 'Interceptions', 'Total Yards', 'Receptions', 'Passing Yards', ...MORE_OU]
     .forEach(b => { FIELDS_FOR[b] = ['player_prop', 'side', 'line']; });
-  ['Anytime TD', 'Coin Toss'].forEach(b => { FIELDS_FOR[b] = ['player_prop']; });
+  ['Anytime TD', 'Coin Toss', ...YES_BETS].forEach(b => { FIELDS_FOR[b] = ['player_prop']; });
   const ALL_FIELDS = ['team', 'opponent', 'player_prop', 'line', 'side'];
   const LABELS = { team: 'Team', opponent: 'Opponent', player_prop: 'Player', line: 'Line', side: 'Side' };
   const RESULTS = ['Pending', 'Win', 'Loss', 'Void'];
