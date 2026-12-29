@@ -4,6 +4,8 @@
     "ESPN has no record of this, so it is kept here by hand. It was the league sheet's Money Tracker tab until 2026-12-29.",
     "A season with no earnings written here is worked out by money_lib.py once its last week is final: 1st/2nd/3rd from the final standings, the top single week, and the most points all season (every game counts for both, consolation included). Earnings written here always win, so a season the league settled differently is recorded by hand.",
     "A season with no entry at all gets the last season's buy-in for every manager with a team.",
+    "The season points prize was regular season only in 2022; from 2025 on it is the full season, which is what the calculation uses.",
+    "2022 was corrected on 2026-12-29: the season points prize moved from Jeff to Brad, who led the regular season (the sheet had it under Jeff).",
     "2025 was corrected on 2026-12-29: 2nd place moved from Ben to Joe G (the sheet had the wrong name), and the season points prize moved from Kris to Flanders (the sheet had paid it on the regular season only).",
     "payout_rules: the named prizes from the season they started (the sheet's Rules tab). Parlay buy-ins are not stored: they are parlay_cost for each weekly Sacko."
   ],
@@ -39,7 +41,7 @@
     },
     "2022": {
       "buy_ins": { "Brad": 200, "Flanders": 200, "Ben": 200, "Chad": 200, "Joe G": 200, "Joe K": 200, "Jeff": 200, "Collin": 200, "Kris": 200, "Jared": 200, "Jon": 200, "TJ": 200 },
-      "earnings": { "Brad": 1400, "Jeff": 400, "Jon": 400, "TJ": 200 }
+      "earnings": { "Brad": 1600, "Jeff": 200, "Jon": 400, "TJ": 200 }
     },
     "2023": {
       "buy_ins": { "Brad": 200, "Flanders": 200, "Ben": 200, "Chad": 200, "Joe G": 200, "Joe K": 200, "Jeff": 200, "Collin": 200, "Kris": 200, "Jared": 200, "Jon": 200, "TJ": 200 },
