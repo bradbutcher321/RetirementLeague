@@ -495,7 +495,7 @@
   // ---------- Loading ----------
   // ---------- Games and lines ----------
   // The board lists the games Hard Rock Bet has up, with Hard Rock's lines
-  // (the Worker reads them, at most every 30 minutes). ESPN's schedule is
+  // (the Worker reads them, at most every 15 minutes). ESPN's schedule is
   // read here, since ESPN turns away the Worker's servers, never a browser's:
   // it gives each game its id (what the leg is graded by), its teams and
   // rosters. The two are matched by kickoff and team names, and an ESPN game
@@ -627,11 +627,11 @@
       render();
     })();
   }
-  // Lines older than 30 minutes are read again the next time the page is
+  // Lines older than 15 minutes are read again the next time the page is
   // looked at (the Worker's own copy is never older than that either).
   function refreshLines(){
     let stale = false;
-    for (const sp of SPORTS) if (Array.isArray(games[sp]) && Date.now() - gamesAt[sp] > 30 * 60000){ delete games[sp]; delete sched[sp]; stale = true; }
+    for (const sp of SPORTS) if (Array.isArray(games[sp]) && Date.now() - gamesAt[sp] > 15 * 60000){ delete games[sp]; delete sched[sp]; stale = true; }
     if (!stale) return;
     for (const k of Object.keys(gamePlayers)) delete gamePlayers[k];
     for (const k of Object.keys(altLines)) delete altLines[k];

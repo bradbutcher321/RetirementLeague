@@ -34,7 +34,7 @@
  * GET  /legs/players?sport=&event= -> every player bet on one game, by
  *                              player: { teams, players: [{ n, t, td, s }] }
  *                              (eventPlayers in hardrock.js). Asked when a
- *                              game's player bets open, kept 30 minutes
+ *                              game's player bets open, kept 15 minutes
  * POST /legs/lock { locked } -> a commissioner locks the week's legs for
  *                              everyone else once the bet is live (or unlocks
  *                              them); commissioners can still edit. Locking
@@ -378,9 +378,9 @@ export async function mirrorSavedWeek(env, picks) {
 }
 
 // ---------- Hard Rock lines ----------
-// Read again once a copy is 30 minutes old, whoever opens the page; a read
+// Read again once a copy is 15 minutes old, whoever opens the page; a read
 // that fails serves the last copy (cached()).
-const LINES_AGE = 30 * 60;
+const LINES_AGE = 15 * 60;
 const linesKey = (sport, win) => `legs:hr2:${sport}:${win.days[0]}`;
 /** The window's games: Thursday 12 AM Eastern through the small hours of Tuesday. */
 const span = (win) => {
