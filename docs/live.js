@@ -68,7 +68,7 @@
 
   // A starter's projection right now. ESPN serves each player's pregame
   // projection and never moves it (only the team total moves), so a game in
-  // progress is projected here the way Average mode does it (shareLeft() in
+  // progress is projected here the way the Worker does it (shareLeft() in
   // worker/src/dashboard.js): points so far plus the pregame projection for
   // the share of the game still to play. On live games this lands within about
   // half a point of ESPN's own team projection. Not started, finished, or
@@ -874,17 +874,6 @@
   // "−0.97" (a real minus sign, so it lines up with the plus).
   function fmtMwMargin(v) { return (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(2); }
 
-  // Average mode flags a manager the season averages put on the other side
-  // of the median from ESPN's projection.
-  function mwAvgFlip(name) {
-    if (medianViewMode !== 'average' || !lastMedianTeams) return '';
-    const topHalf = key => new Set(lastMedianTeams.slice().sort((a, b) => b[key] - a[key])
-      .slice(0, Math.floor(lastMedianTeams.length / 2)).map(medianTeamName));
-    const avg = topHalf('average').has(name), proj = topHalf('projected').has(name);
-    if (avg === proj) return '';
-    return `<span class="mw-flip ${avg ? 'up' : 'dn'}">${avg ? 'Above' : 'Below'} on avg</span>`;
-  }
-
   function mwCardHtml(t, tone, median) {
     const lines = miniStatusLines(t);
     // One line per fact group, never wrapped. No live dot here -- the spread
@@ -897,7 +886,7 @@
     // Every card opens to its starters (see "a manager's starters" below).
     const can = true;
     const canAttrs = can ? ' role="button" tabindex="0" aria-haspopup="dialog" aria-expanded="false"' : '';
-    return `<div class="mb-card${isMe(t.name) ? ' me' : ''}${lines.some(l => l.cls === 'locked') ? ' locked' + (t.lockedBelow ? ' locked-below' : '') : ''}${can ? ' can' : ''}" data-name="${t.name}"${canAttrs}>${mwAvgFlip(t.name)}
+    return `<div class="mb-card${isMe(t.name) ? ' me' : ''}${lines.some(l => l.cls === 'locked') ? ' locked' + (t.lockedBelow ? ' locked-below' : '') : ''}${can ? ' can' : ''}" data-name="${t.name}"${canAttrs}>
       <div class="mw-top">
         <span class="mw-name">${mwNameHtml(t.name)}</span>
         <div class="mw-score" style="color:var(--${tone});">${fmtScore(t.score)}</div>
@@ -948,7 +937,7 @@
 
   // One starter: slot, name, a status line, his stat line, and the number he
   // counts for in this mode, with a smaller second number under it. Gold is
-  // a number still being estimated (a projection or an average); white is
+  // a number still being estimated (a projection); white is
   // points he has scored.
   function mwRowHtml(p, sub, val, small, cls) {
     return `<div class="mwa-row${cls}">
@@ -956,24 +945,6 @@
       <div class="mwa-main"><div class="mwa-nm">${p.name}</div>${sub}${p.statLine ? `<span class="mwa-sl">${p.statLine}</span>` : ''}</div>
       <div class="mwa-r">${val}${small ? `<div class="mwa-small">${small}</div>` : ''}</div>
     </div>`;
-  }
-
-  // Average mode: what each starter counts for and where it came from
-  // (avgSource, set by averageValue() in worker/src/dashboard.js).
-  function mwAvgRowHtml(p) {
-    const g = p.game || {};
-    const avg = p.seasonAvg === null || p.seasonAvg === undefined ? '' : fmtScore(p.seasonAvg);
-    const src = {
-      final: 'Final',
-      live: `${mwClock(g)} · ${fmtScore(p.livePoints || 0)} so far, rest at ${p.gamesPlayed >= 2 ? `avg ${avg}` : 'ESPN proj'}`,
-      avg: `Avg of ${p.gamesPlayed} games · ESPN ${fmtScore(p.projectedPoints)}`,
-      proj: `ESPN proj · ${p.gamesPlayed === 1 ? 'only 1 game' : 'no games'} yet`,
-      out: 'Ruled out',
-      bye: 'Bye week',
-    }[p.avgSource] || '';
-    const tone = ['avg', 'proj', 'live'].includes(p.avgSource) ? ' gold' : ['out', 'bye'].includes(p.avgSource) ? ' none' : '';
-    return mwRowHtml({ slot: p.slot, name: p.name }, `<div class="mwa-sub">${src}</div>`,
-      `<div class="mwa-val${tone}">${fmtScore(p.avgPoints || 0)}</div>`, '', '');
   }
 
   // Current and Projected: the game clock and NFL score (or kickoff, or the
@@ -1016,7 +987,6 @@
   // Players still to come first (live ones before those yet to kick off,
   // then a bye he can still bench), then the finished ones under a divider.
   function mwListHtml(players, mode) {
-    if (mode === 'average') return `<div class="mwa-list">${players.map(mwAvgRowHtml).join('')}</div>`;
     const open = p => mwStillToCome(p) || mwOpenBye(p);
     const rank = p => ({ possession: 0, live: 0, pre: 1, final: 3 })[playerState(p)] ?? (mwOpenBye(p) ? 2 : 4);
     const sorted = players.slice().sort((a, b) => rank(a) - rank(b));
@@ -1027,7 +997,6 @@
   // The one number the card itself doesn't show: the other mode's total.
   const mwOtherTotal = t => lastMedianData && lastMedianData.archived ? 'final'
     : medianViewMode === 'current' ? `proj<b>${fmtScore(t.projected)}</b>`
-    : medianViewMode === 'average' ? `proj<b>${fmtScore(t.projected)}</b> · now<b>${fmtScore(t.current)}</b>`
     : `now<b>${fmtScore(t.current)}</b>`;
 
   // Phone only: the sheet covers the card, so it repeats the manager,
@@ -1050,7 +1019,7 @@
     mwOpen = name;
     mwMark();
     const count = info.players.length, left = info.players.filter(mwStillToCome).length;
-    const what = medianViewMode === 'average' ? 'Season averages' : `${count} starters · ${left ? `${left} still to play` : 'final'}`;
+    const what = `${count} starters · ${left ? `${left} still to play` : 'final'}`;
     const label = `${name}: ${what}`;
     const pods = mwListHtml(info.players, medianViewMode);
 
@@ -1154,7 +1123,7 @@
     const hint = document.getElementById('mw-hint');
     if (hint) hint.hidden = !document.querySelector('#median-container .mb-card.can');
     const what = document.getElementById('mw-hint-what');
-    if (what) what.textContent = medianViewMode === 'average' ? 'where its number comes from' : 'its starters';
+    if (what) what.textContent = 'its starters';
     // The median label's sparkline is drawn into an empty 30px box by
     // mhRefresh, pushing every card below the label down. Draw it first, so
     // the popover is placed under its card where the card will stay: placed
@@ -1507,11 +1476,10 @@
   }
 
   // What the median chart is showing: the projected median (also a past
-  // week's, which has no current history), the current one, or nothing for
-  // Average mode. A snapshot from before current totals were kept still
+  // week's, which has no current history) or the current one. A snapshot from before current totals were kept still
   // has the current median (cm), just no team lines.
   const mhMetric = () => ((lastMedianData && lastMedianData.archived) || weekFinal || medianViewMode === 'projected' ? 'projected'
-    : medianViewMode === 'current' ? 'current' : null);
+    : 'current');
   const mhPts = metric => (metric === 'current' ? mhSeries().filter(p => typeof p.cm === 'number') : mhSeries());
   const mhMed = (p, metric) => (metric === 'current' ? p.cm : p.pm);
   const mhVal = (p, n, metric) => (metric === 'current' ? (p.c || {})[n] : p.p[n]);
@@ -2300,18 +2268,15 @@
   let mwLiveMode = null; // the live week's mode, kept while a past week shows
   try {
     const saved = localStorage.getItem('medianViewMode');
-    if (saved === 'current' || saved === 'projected' || saved === 'average') medianViewMode = saved;
+    if (saved === 'current' || saved === 'projected') medianViewMode = saved;
   } catch (e) {}
-  // Average mode counts each starter's season average (see averageValue()
-  // in worker/src/dashboard.js) where Projected counts ESPN's projection.
   const MW_MODES = {
     current: { key: 'currentMedian', label: 'Current Median' },
     projected: { key: 'projectedMedian', label: 'Projected Median' },
-    average: { key: 'averageMedian', label: 'Average Median' },
   };
   const mwMedian = (mode, data = lastMedianData) => data[MW_MODES[mode].key];
   const mwToggleHtml = mode => `<div class="sup-seg" id="median-toggle-seg">
-      ${[['average', 'Average'], ['current', 'Current'], ['projected', 'Projected']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}
+      ${[['current', 'Current'], ['projected', 'Projected']].map(([k, l]) => `<button data-mode="${k}" class="${mode === k ? 'on' : ''}">${l}</button>`).join('')}
     </div>`;
   let lastMedianTeams = null, lastMedianData = null;
   const mwSlug = name => 'mw-' + name.replace(/[^a-zA-Z0-9]/g, '-');

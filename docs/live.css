@@ -901,13 +901,8 @@
     .mb-card .mw-margin{ font-size: var(--fs-label); }
   }
 
-  /* Average mode: on the other side of the median from ESPN's projection.
-     Sits on the card's top edge, so it costs the card no height. */
-  .mw-flip{ position: absolute; top: -7px; right: 6px; font-size: var(--fs-label); font-weight: 700; letter-spacing: 0.05em; text-transform: uppercase; padding: 1px 6px; border-radius: 999px; background: var(--surface); white-space: nowrap; line-height: 1.4; }
-  .mw-flip.up{ color: var(--turf); border: 1px solid var(--win-line); }
-  .mw-flip.dn{ color: var(--loss); border: 1px solid var(--loss-line); }
   /* The panel a card opens: each starter, his number, and where it came
-     from. Gold numbers are still estimates (a projection or an average);
+     from. Gold numbers are still estimates (a projection);
      white ones are points scored. Finished players sit under a divider. */
   .mwa-list{ display: flex; flex-direction: column; }
   .mwa-row{ display: grid; grid-template-columns: 40px minmax(0,1fr) auto; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid var(--line); }
