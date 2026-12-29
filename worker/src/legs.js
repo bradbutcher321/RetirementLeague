@@ -409,6 +409,13 @@ async function oddsApi(env, url) {
   return oddsApiFree(env, url);
 }
 
+/** Whether the month's credits are used up, so the page can say why a game
+ * shows DraftKings' line instead of Hard Rock's. */
+async function oddsOut(env) {
+  const left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
+  return left != null && Number(left) < ODDS_RESERVE;
+}
+
 const oddsWindow = (win) => {
   const iso = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
   const thu = `${win.days[0].slice(0, 4)}-${win.days[0].slice(4, 6)}-${win.days[0].slice(6)}`;
@@ -453,7 +460,7 @@ async function getGames(request, env) {
   if (!ODDS_KEYS[sport] && sport !== "Futbol") return { status: 400, body: { error: "bad_sport" } };
   const win = legWindow();
   const events = url.searchParams.has("cached") ? (ODDS_KEYS[sport] ? await cachedLines(env, sport, win) : []) : await hardRock(env, sport, win);
-  return { status: 200, body: { sport, events } };
+  return { status: 200, body: { sport, events, out: await oddsOut(env) } };
 }
 
 /** Hard Rock's games in the window, ids and teams only: free. */
@@ -514,7 +521,7 @@ async function getProps(request, env) {
     const m = BOOKS.map((k) => (data.bookmakers || []).find((b) => b.key === k)?.markets?.find((x) => x.key === market)).find(Boolean);
     return propPrices(m);
   }).catch(() => null);
-  return got ? { status: 200, body: got } : none;
+  return got ? { status: 200, body: got } : { status: 200, body: { ...none.body, out: await oddsOut(env) } };
 }
 
 // ---------- Hard Rock's odds at lock ----------

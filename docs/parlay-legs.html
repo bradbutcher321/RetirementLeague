@@ -301,6 +301,7 @@
   // lines: {player: [line, over, under]} }, names folded.
   const propOdds = {};
   const hrAsked = {};         // sport -> true once a game was opened and its lines asked for
+  let hrOut = false;          // the Worker says this month's Hard Rock odds credits are used up
   let editing = false, saving = false, saveMsg = '';
   // A commissioner entering someone else's leg (from the board, or Enter
   // Picks' Edit Week via ?for=Name); null is your own.
@@ -410,12 +411,14 @@
   function slip(g){
     const v = verdict();
     if (!v.d) return '';
-    const src = g.odds && g.odds.src === 'HR' ? 'Hard Rock line' : g.odds ? 'DraftKings line (Hard Rock doesn\'t list this game)' : 'No line from Hard Rock or DraftKings';
+    const src = g.odds && g.odds.src === 'HR' ? 'Hard Rock line'
+      : g.odds ? (g.sport === 'Futbol' ? 'DraftKings line' : hrOut ? 'DraftKings line (Hard Rock odds credits are used up this month)' : 'DraftKings line (Hard Rock doesn\'t list this game)')
+      : 'No line from Hard Rock or DraftKings';
     const propLine = isProp(st.bet) && !st.hr;
     const multiTd = st.bet === 'Anytime TD' && st.tds > 1;
     return `<div class="slip">
       <div class="slip-text" id="slip-text">${esc(shownText(v.d))}</div>
-      <div class="slip-sub"><span class="sport">${esc(g.sport)}</span> · ${esc(kick(g.t))}${isProp(st.bet) ? ` · ${esc(g.a)} @ ${esc(g.h)}` : ''} · ${multiTd ? 'type the odds from your book (Hard Rock prices 1+ only)' : propLine ? (propOdds[propKey(g, st.bet)] === 'loading' ? 'getting Hard Rock\'s line…' : 'Hard Rock has no line for this: type the line and odds from your book') : isProp(st.bet) ? 'Hard Rock line' : src}</div>
+      <div class="slip-sub"><span class="sport">${esc(g.sport)}</span> · ${esc(kick(g.t))}${isProp(st.bet) ? ` · ${esc(g.a)} @ ${esc(g.h)}` : ''} · ${multiTd ? 'type the odds from your book (Hard Rock prices 1+ only)' : propLine ? (propOdds[propKey(g, st.bet)] === 'loading' ? 'getting Hard Rock\'s line…' : hrOut ? 'Hard Rock odds credits are used up this month: type the line and odds from your book' : 'Hard Rock has no line for this: type the line and odds from your book') : isProp(st.bet) ? 'Hard Rock line' : src}</div>
       <div class="two">
         ${needsLine() ? `<label class="field"><span>Line</span><input class="in" id="f-line" data-f="line" inputmode="numbers-and-punctuation" autocomplete="off" value="${esc(st.line)}" placeholder="${st.bet === 'Spread' ? '-3.5' : '75.5'}"></label>` : ''}
         <label class="field"><span>Odds</span><input class="in" id="f-odds" data-f="odds" inputmode="numbers-and-punctuation" autocomplete="off" value="${esc(fmtOdds(st.odds) || st.odds)}" placeholder="-110"></label>
@@ -455,15 +458,18 @@
     return rank && rank <= 25 ? `#${rank} ${name}` : name;
   };
   const american = v => { if (v == null || v === '') return null; if (/^even$/i.test(String(v))) return 100; const n = Number(String(v).replace('+', '')); return Number.isFinite(n) && n ? n : null; };
+  // DraftKings prices to the point (-152); Hard Rock's run in fives, so a
+  // DraftKings stand-in is rounded to the nearest five (-152 -> -150).
+  const dkOdds = v => { const n = american(v); if (n == null) return null; const r = Math.round(Math.abs(n) / 5) * 5; return Math.sign(n) * Math.max(r, 100); };
   function espnOdds(comp){
     const o = (comp.odds || [])[0];
     if (!o) return null;
     const side = (m, k) => (o[m] && o[m][k] && (o[m][k].close || o[m][k].open)) || {};
     const ln = s => s && s.line ? String(s.line).replace(/^[ou]/, '') : '';
     const out = { src: 'DK',
-      ml: [american(side('moneyline', 'away').odds), american(side('moneyline', 'home').odds)],
-      sp: ['away', 'home'].map(k => [ln(side('pointSpread', k)), american(side('pointSpread', k).odds)]),
-      tot: ['over', 'under'].map(k => [ln(side('total', k)), american(side('total', k).odds)]) };
+      ml: [dkOdds(side('moneyline', 'away').odds), dkOdds(side('moneyline', 'home').odds)],
+      sp: ['away', 'home'].map(k => [ln(side('pointSpread', k)), dkOdds(side('pointSpread', k).odds)]),
+      tot: ['over', 'under'].map(k => [ln(side('total', k)), dkOdds(side('total', k).odds)]) };
     if (!out.tot[0][0] && o.overUnder != null) out.tot = [[String(o.overUnder), null], [String(o.overUnder), null]];
     return out;
   }
@@ -543,7 +549,7 @@
     try {
       // Only the copy the Worker already has: new lines cost credits, so
       // they wait until a game is opened (loadHr).
-      const hr = fetch(`${WORKER_URL}/legs/games?sport=${encodeURIComponent(sport)}&cached=1`).then(r => r.json()).then(d => d.events || []).catch(() => []);
+      const hr = fetch(`${WORKER_URL}/legs/games?sport=${encodeURIComponent(sport)}&cached=1`).then(r => r.json()).then(d => { if (d.out) hrOut = true; return d.events || []; }).catch(() => []);
       const list = await loadSchedule(sport);
       const events = await hr;
       games[sport] = list.map(g0 => {
@@ -637,8 +643,8 @@
     if (hrAsked[sport]) return;
     hrAsked[sport] = true;
     let events = [];
-    try { events = (await fetch(`${WORKER_URL}/legs/games?sport=${encodeURIComponent(sport)}`).then(r => r.json())).events || []; } catch { /* keep DraftKings */ }
-    if (!Array.isArray(games[sport]) || !events.length) return;
+    try { const d = await fetch(`${WORKER_URL}/legs/games?sport=${encodeURIComponent(sport)}`).then(r => r.json()); if (d.out) hrOut = true; events = d.events || []; } catch { /* keep DraftKings */ }
+    if (!Array.isArray(games[sport]) || !events.length) { if (hrOut) render(); return; }
     for (const g of games[sport]){
       const e = matchEvent(g, events);
       if (!e) continue;
@@ -658,6 +664,7 @@
     try {
       const d = await fetch(`${WORKER_URL}/legs/props?sport=${encodeURIComponent(g.sport)}&game=${encodeURIComponent(g.id)}&bet=${encodeURIComponent(bet)}${g.ev ? `&event=${encodeURIComponent(g.ev)}` : ''}`).then(r => r.json());
       const folded = o => Object.fromEntries(Object.entries(o || {}).map(([n, v]) => [fold(n), v]));
+      if (d.out) hrOut = true;
       propOdds[k] = { odds: folded(d.odds), lines: folded(d.lines) };
     } catch { propOdds[k] = { odds: {}, lines: {} }; }
     render();
@@ -735,7 +742,7 @@
   }
   const takenOn = g => others().filter(l => l.game_id === g.id || (l.gametime && gameKey(l) === gameKey({ team: g.a, opponent: g.h, gametime: g.t })));
   const gameHead = (g, open) => `<button type="button" class="gm-head" data-open="${g.id}" aria-expanded="${open}">
-      <span class="tms">${esc(g.a)} <span>at</span> ${esc(g.h)}${!open && st.gid === g.id ? '<span class="pk">Your pick</span>' : ''}<span class="ln">${parts(g.t).time} · ${esc(lineText(g))}${g.odds && g.odds.src === 'DK' && hrAsked[g.sport] ? ' · DraftKings line' : ''}</span></span>
+      <span class="tms">${esc(g.a)} <span>at</span> ${esc(g.h)}${!open && st.gid === g.id ? '<span class="pk">Your pick</span>' : ''}<span class="ln">${parts(g.t).time} · ${esc(lineText(g))}${g.odds && g.odds.src === 'DK' && (hrAsked[g.sport] || hrOut) ? ' · DraftKings line' : ''}</span></span>
       ${monos(takenOn(g))}${CHEV}</button>`;
   const gameRow = g => `<div class="gm-row">${gameHead(g, false)}</div>`;
   function cell(g, bet, side, top, odds){
