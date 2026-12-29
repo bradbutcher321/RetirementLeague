@@ -296,12 +296,16 @@
   let loadError = '';
   const games = {};           // sport -> [games] | 'loading' | 'error'
   const rosters = {};         // team id -> [[name, pos]] | 'loading'
-  // Hard Rock's prices for one player bet in one game, asked only once that
-  // bet type is tapped: "gameId|bet" -> 'loading' | { odds: {player: price},
-  // lines: {player: [line, over, under]} }, names folded.
+  // Hard Rock's prices for one player bet in one game, asked once that bet
+  // type is tapped: "gameId|bet" -> 'loading' | { odds: {player: price},
+  // td: {2: {player: price}, 3: {..}}, lines: {player: [line, over, under]},
+  // alts: {player: {line: [over, under]}} }, names folded.
   const propOdds = {};
-  const hrAsked = {};         // sport -> true once a game was opened and its lines asked for
-  let hrOut = false;          // the Worker says this month's Hard Rock odds credits are used up
+  // A game's other spreads and totals, asked when its card opens: game id ->
+  // 'loading' | { sp: [{line: price}, {..}] (away, home), tot: {Over: {..}, Under: {..}} }
+  const altLines = {};
+  const hrDown = {};          // sport -> true when Hard Rock couldn't be reached: ESPN's games, DraftKings lines
+  const gamesAt = {};         // sport -> when its games and lines were read
   let editing = false, saving = false, saveMsg = '';
   // A commissioner entering someone else's leg (from the board, or Enter
   // Picks' Edit Week via ?for=Name); null is your own.
@@ -411,14 +415,9 @@
   function slip(g){
     const v = verdict();
     if (!v.d) return '';
-    const src = g.odds && g.odds.src === 'HR' ? 'Hard Rock line'
-      : g.odds ? (g.sport === 'Futbol' ? 'DraftKings line' : hrOut ? 'DraftKings line (Hard Rock odds credits are used up this month)' : 'DraftKings line (Hard Rock doesn\'t list this game)')
-      : 'No line from Hard Rock or DraftKings';
-    const propLine = isProp(st.bet) && !st.hr;
-    const multiTd = st.bet === 'Anytime TD' && st.tds > 1;
     return `<div class="slip">
       <div class="slip-text" id="slip-text">${esc(shownText(v.d))}</div>
-      <div class="slip-sub"><span class="sport">${esc(g.sport)}</span> · ${esc(kick(g.t))}${isProp(st.bet) ? ` · ${esc(g.a)} @ ${esc(g.h)}` : ''} · ${multiTd ? 'type the odds from your book (Hard Rock prices 1+ only)' : propLine ? (propOdds[propKey(g, st.bet)] === 'loading' ? 'getting Hard Rock\'s line…' : hrOut ? 'Hard Rock odds credits are used up this month: type the line and odds from your book' : 'Hard Rock has no line for this: type the line and odds from your book') : isProp(st.bet) ? 'Hard Rock line' : src}</div>
+      <div class="slip-sub"><span class="sport">${esc(g.sport)}</span> · ${esc(kick(g.t))}${isProp(st.bet) ? ` · ${esc(g.a)} @ ${esc(g.h)}` : ''} · <span id="slip-src">${esc(srcText(g))}</span></div>
       <div class="two">
         ${needsLine() ? `<label class="field"><span>Line</span><input class="in" id="f-line" data-f="line" inputmode="numbers-and-punctuation" autocomplete="off" value="${esc(st.line)}" placeholder="${st.bet === 'Spread' ? '-3.5' : '75.5'}"></label>` : ''}
         <label class="field"><span>Odds</span><input class="in" id="f-odds" data-f="odds" inputmode="numbers-and-punctuation" autocomplete="off" value="${esc(fmtOdds(st.odds) || st.odds)}" placeholder="-110"></label>
@@ -427,8 +426,40 @@
       <button type="button" class="gold-btn solid" id="save" data-act="save"${v.ok && !saving ? '' : ' disabled'}>${saving ? 'Saving…' : 'Save my leg'}</button>
     </div>`;
   }
+  // Hard Rock's price for the pick at the line now in the Line box (its main
+  // line, or any other line it offers), or null if it has none there.
+  function hrAt(g){
+    const n = fold(st.player);
+    if (st.bet === 'Anytime TD'){ const p = propsFor(g, st.bet); return (st.tds === 1 ? p.odds[n] : p.td[st.tds] && p.td[st.tds][n]) ?? null; }
+    const line = num(st.line);
+    if (line == null && st.bet !== 'Money Line') return null;
+    if (isProp(st.bet)){
+      const v = st.side && (propsFor(g, st.bet).alts[n] || {})[line];
+      return (v && v[st.side === 'Over' ? 0 : 1]) ?? null;
+    }
+    const o = g.odds, alt = typeof altLines[g.id] === 'object' ? altLines[g.id] : null;
+    if (!o || o.src !== 'HR' || st.side == null) return null;
+    if (st.bet === 'Money Line') return o.ml[st.side] ?? null;
+    if (st.bet === 'Spread') return (Number(o.sp[st.side][0]) === line ? o.sp[st.side][1] : alt && alt.sp[st.side][line]) ?? null;
+    const i = st.side === 'Under' ? 1 : 0;
+    return (Number(o.tot[i][0]) === line ? o.tot[i][1] : alt && (alt.tot[st.side] || {})[line]) ?? null;
+  }
+  // Under the pick: whether its odds are Hard Rock's.
+  function srcText(g){
+    const prop = isProp(st.bet);
+    if (prop && propOdds[propKey(g, st.bet)] === 'loading') return 'getting Hard Rock\'s line…';
+    if (!prop && altLines[g.id] === 'loading' && hrAt(g) == null) return 'getting Hard Rock\'s line…';
+    const p = hrAt(g);
+    if (p != null) return num(st.odds) === p ? 'Hard Rock line' : `Hard Rock has ${fmtOdds(p)} for this`;
+    if (!prop && g.odds && g.odds.src === 'DK') return 'DraftKings line (couldn\'t reach Hard Rock)';
+    if (st.bet === 'Anytime TD') return 'Hard Rock has no price for this: type the odds from your book';
+    return needsLine() && String(st.line).trim() && (prop ? propsFor(g, st.bet).lines[fold(st.player)] : g.odds && g.odds.src === 'HR')
+      ? 'Hard Rock doesn\'t offer this line: type the odds from your book' : 'Hard Rock has no line for this: type the line and odds from your book';
+  }
   function refreshSlip(){
     const v = verdict(), t = document.getElementById('slip-text'), m = document.getElementById('slip-msg'), b = document.getElementById('save');
+    const src = document.getElementById('slip-src'), g = byId(st.gid);
+    if (src && g) src.textContent = srcText(g);
     if (t && v.d && !v.d.typed) t.textContent = shownText(v.d);
     if (m) m.innerHTML = v.html;
     if (b) b.disabled = !v.ok || saving;
@@ -437,10 +468,14 @@
 
   // ---------- Loading ----------
   // ---------- Games and lines ----------
-  // ESPN's schedule (and the DraftKings line its scoreboard carries) is
-  // read here: ESPN turns away requests from the Worker's servers, never a
-  // browser's. The Worker adds Hard Rock's lines, matched to ESPN's games
-  // by kickoff and team names.
+  // The board lists the games Hard Rock Bet has up, with Hard Rock's lines
+  // (the Worker reads them, at most every 30 minutes). ESPN's schedule is
+  // read here, since ESPN turns away the Worker's servers, never a browser's:
+  // it gives each game its id (what the leg is graded by), its teams and
+  // rosters. The two are matched by kickoff and team names, and an ESPN game
+  // Hard Rock doesn't have isn't listed. Only when Hard Rock can't be
+  // reached does the list fall back to ESPN's games with the DraftKings
+  // line its scoreboard carries.
   const SCOREBOARDS = {
     NFL: [['football/nfl', '']], NCAAF: [['football/college-football', '&groups=80&limit=300']],
     NBA: [['basketball/nba', '']], NCAAM: [['basketball/mens-college-basketball', '&groups=50&limit=300']],
@@ -475,7 +510,9 @@
   }
   const sameTeam = (name, [display, location, nick]) => {
     const n = fold(name);
-    return n === fold(display) || (fold(location) && n.startsWith(fold(location)) && n.endsWith(fold(nick))) || n === fold(location);
+    return n === fold(display) || (fold(location) && n.startsWith(fold(location)) && n.endsWith(fold(nick))) || n === fold(location)
+      // Hard Rock names a pro team by its nickname alone ("Dolphins"), and some clubs short ("Brighton").
+      || n === fold(nick) || (n.length >= 5 && fold(display).startsWith(n));
   };
   // Both teams by name, or, when ESPN and the book spell one school
   // differently ("App State"), the only event that hour with the other team.
@@ -540,33 +577,58 @@
     }).catch(err => { delete sched[sport]; throw err; });
     return sched[sport];
   }
-  // The games with Hard Rock's lines on them. The lines cost Odds API
-  // credits (cached four hours for everyone), so they're only asked for once
-  // you're looking at that sport -- the search never asks.
-  async function loadGames(sport){
-    if (games[sport] && games[sport] !== 'error') return;
+  // A sport's games: the ones Hard Rock has up, with its lines on them.
+  const gamesP = {};
+  function loadGames(sport){
+    if (games[sport] && games[sport] !== 'error') return gamesP[sport] || Promise.resolve();
     games[sport] = 'loading';
-    try {
-      // Only the copy the Worker already has: new lines cost credits, so
-      // they wait until a game is opened (loadHr).
-      const hr = fetch(`${WORKER_URL}/legs/games?sport=${encodeURIComponent(sport)}&cached=1`).then(r => r.json()).then(d => { if (d.out) hrOut = true; return d.events || []; }).catch(() => []);
-      const list = await loadSchedule(sport);
-      const events = await hr;
-      games[sport] = list.map(g0 => {
-        const g = { ...g0 };
-        const e = matchEvent(g, events);
-        g.ev = e ? e.id : '';
-        g.odds = e ? hrOdds(g, e) : g.dk;
-        return g;
-      });
-    } catch { games[sport] = 'error'; }
+    return gamesP[sport] = (async () => {
+      try {
+        const hr = fetch(`${WORKER_URL}/legs/games?sport=${encodeURIComponent(sport)}`).then(r => r.json()).catch(() => ({ down: true }));
+        const list = await loadSchedule(sport);
+        const d = await hr;
+        const events = Array.isArray(d.events) ? d.events : [];
+        hrDown[sport] = !!d.down || !Array.isArray(d.events);
+        const out = [];
+        for (const g of list){
+          const e = matchEvent(g, events);
+          if (e) out.push({ ...g, ev: e.id, odds: hrOdds(g, e) });
+          else if (hrDown[sport]) out.push({ ...g, ev: '', odds: g.dk });
+        }
+        games[sport] = out;
+        gamesAt[sport] = Date.now();
+      } catch { games[sport] = 'error'; }
+      render();
+    })();
+  }
+  // Lines older than 30 minutes are read again the next time the page is
+  // looked at (the Worker's own copy is never older than that either).
+  function refreshLines(){
+    let stale = false;
+    for (const sp of SPORTS) if (Array.isArray(games[sp]) && Date.now() - gamesAt[sp] > 30 * 60000){ delete games[sp]; delete sched[sp]; stale = true; }
+    if (!stale) return;
+    for (const k of Object.keys(propOdds)) delete propOdds[k];
+    for (const k of Object.keys(altLines)) delete altLines[k];
     render();
+  }
+  // A game's other spreads and totals, so a line typed in the slip gets
+  // Hard Rock's price for it.
+  async function loadAlt(g){
+    if (altLines[g.id] || !g.ev) return;
+    altLines[g.id] = 'loading';
+    try {
+      const d = await fetch(`${WORKER_URL}/legs/game?sport=${encodeURIComponent(g.sport)}&event=${encodeURIComponent(g.ev)}`).then(r => r.json());
+      const names = Object.keys(d.sp || {});
+      let a = names.find(n => sameTeam(n, g.am)), h = names.find(n => sameTeam(n, g.hm));
+      if (names.length === 2){ if (a && !h) h = names.find(n => n !== a); if (h && !a) a = names.find(n => n !== h); }
+      altLines[g.id] = { sp: [(d.sp || {})[a] || {}, (d.sp || {})[h] || {}], tot: d.tot || {} };
+    } catch { altLines[g.id] = { sp: [{}, {}], tot: {} }; }
+    if (st.gid === g.id) refreshSlip();
   }
   // ---------- Find a team or player, any sport (audit VIII #11) ----------
   // ESPN's site search names each player's team and each team's league, one
-  // small free request per search. That says which sport to look in; ESPN's
-  // schedule (loadSchedule, also free) says whether that team plays this
-  // week. Hard Rock isn't asked until a game is opened.
+  // small request per search. That says which sport to look in; that
+  // sport's games (loadGames) say whether Hard Rock has the team's game up.
   const LEAGUE_SPORT = Object.fromEntries(Object.entries(SCOREBOARDS).flatMap(([sp, list]) => list.map(([path]) => [path.split('/')[1], sp])));
   const sq = { q: '', hits: null, busy: false };
   let sqTimer = 0;
@@ -594,7 +656,7 @@
         }
       } catch { /* the team names already on the page still match */ }
       if (st.q !== q) return;
-      await Promise.all([...new Set(hits.map(h => h.sport))].map(sp => loadSchedule(sp).catch(() => null)));
+      await Promise.all([...new Set(hits.map(h => h.sport))].map(sp => loadGames(sp)));
       if (st.q !== q) return;
       Object.assign(sq, { q, hits, busy: false });
       drawGlist();
@@ -602,26 +664,25 @@
   }
   function resultsHtml(){
     const q = fold(st.q);
-    const shown = id => SPORTS.map(sp => Array.isArray(games[sp]) && games[sp].find(g => g.id === id)).find(Boolean);
-    const withLine = g => shown(g.id) || { ...g, odds: g.dk };
+    const listed = sp => Array.isArray(games[sp]) ? games[sp] : [];
     const found = new Map(), players = [], none = [];
     // Team names on the games already read, as you type.
-    for (const sp of SPORTS) for (const g of (sched[sp] && sched[sp].list) || []) if (fold(g.a).includes(q) || fold(g.h).includes(q)) found.set(g.id, g);
+    for (const sp of SPORTS) for (const g of listed(sp)) if (fold(g.a).includes(q) || fold(g.h).includes(q)) found.set(g.id, g);
     if (sq.q === st.q && sq.hits) for (const h of sq.hits) {
-      const list = (sched[h.sport] && sched[h.sport].list) || [];
+      const list = listed(h.sport);
       const g = list.find(x => h.kind === 'team' ? (x.aid === h.teamId || x.hid === h.teamId) : (sameTeam(h.team, x.am) || sameTeam(h.team, x.hm)));
       if (g && h.kind === 'player') { if (!players.some(p => p.name === h.name && p.g.id === g.id)) players.push({ name: h.name, g }); }
       else if (g) found.set(g.id, g);
-      else if (h.kind === 'player' && sched[h.sport] && sched[h.sport].list && none.length < 3 && !none.some(n => n.name === h.name)) none.push(h);
+      else if (h.kind === 'player' && Array.isArray(games[h.sport]) && none.length < 3 && !none.some(n => n.name === h.name)) none.push(h);
     }
     const when = g => `${parts(g.t).day} · ${parts(g.t).time}`;
     const rows = players.map(({ name, g }) => `<button type="button" class="lsr-row" data-hit="${esc(g.id)}" data-hsport="${esc(g.sport)}" data-hplayer="${esc(name)}">
         <span class="lsr-k">${esc(name)}<span class="lsr-tag">${esc(g.sport)}</span></span><span class="lsr-s">${esc(g.a)} at ${esc(g.h)} · ${esc(when(g))}</span></button>`)
       .concat([...found.values()].sort((a, b) => a.t.localeCompare(b.t)).map(g => `<button type="button" class="lsr-row" data-hit="${esc(g.id)}" data-hsport="${esc(g.sport)}">
-        <span class="lsr-k">${esc(g.a)} <span class="at">at</span> ${esc(g.h)}<span class="lsr-tag">${esc(g.sport)}</span></span><span class="lsr-s">${esc(when(g))} · ${esc(lineText(withLine(g)))}</span></button>`))
-      .concat(none.map(h => `<div class="lsr-none">${esc(h.name)}${h.team ? ` (${esc(h.team)})` : ''} · no game this week</div>`));
+        <span class="lsr-k">${esc(g.a)} <span class="at">at</span> ${esc(g.h)}<span class="lsr-tag">${esc(g.sport)}</span></span><span class="lsr-s">${esc(when(g))} · ${esc(lineText(g))}</span></button>`))
+      .concat(none.map(h => `<div class="lsr-none">${esc(h.name)}${h.team ? ` (${esc(h.team)})` : ''} · no game on Hard Rock this week</div>`));
     if (sq.busy) rows.push('<p class="empty">Searching every sport…</p>');
-    else if (!rows.length) rows.push(`<p class="empty">${q.length < 3 ? 'Keep typing: a team or a player, any sport.' : `Nothing this week for “${esc(st.q.trim())}”.`}</p>`);
+    else if (!rows.length) rows.push(`<p class="empty">${q.length < 3 ? 'Keep typing: a team or a player, any sport.' : `Nothing on Hard Rock this week for “${esc(st.q.trim())}”.`}</p>`);
     return `<div class="lsr">${rows.join('')}</div>`;
   }
   async function loadRoster(sport, teamId){
@@ -636,45 +697,30 @@
     } catch { rosters[teamId] = []; }
     render();
   }
-  // Hard Rock's lines for a whole sport (one call), asked the first time
-  // one of its games is opened. Until then the list shows ESPN's DraftKings
-  // lines.
-  async function loadHr(sport){
-    if (hrAsked[sport]) return;
-    hrAsked[sport] = true;
-    let events = [];
-    try { const d = await fetch(`${WORKER_URL}/legs/games?sport=${encodeURIComponent(sport)}`).then(r => r.json()); if (d.out) hrOut = true; events = d.events || []; } catch { /* keep DraftKings */ }
-    if (!Array.isArray(games[sport]) || !events.length) { if (hrOut) render(); return; }
-    for (const g of games[sport]){
-      const e = matchEvent(g, events);
-      if (!e) continue;
-      g.ev = e.id;
-      g.odds = hrOdds(g, e);
-      // A game bet already picked off DraftKings' line moves to Hard Rock's.
-      if (st.gid === g.id && st.bet && !isProp(st.bet) && st.side != null) setPick(g, st.bet, st.side);
-    }
-    render();
-  }
   const propKey = (g, bet) => `${g.id}|${bet}`;
-  const propsFor = (g, bet) => { const p = g && propOdds[propKey(g, bet)]; return typeof p === 'object' ? p : { odds: {}, lines: {} }; };
+  const NO_PROPS = { odds: {}, td: {}, lines: {}, alts: {} };
+  const propsFor = (g, bet) => { const p = g && propOdds[propKey(g, bet)]; return typeof p === 'object' ? p : NO_PROPS; };
   async function loadProp(g, bet){
     const k = propKey(g, bet);
     if (propOdds[k]) return;
     propOdds[k] = 'loading';
     try {
-      const d = await fetch(`${WORKER_URL}/legs/props?sport=${encodeURIComponent(g.sport)}&game=${encodeURIComponent(g.id)}&bet=${encodeURIComponent(bet)}${g.ev ? `&event=${encodeURIComponent(g.ev)}` : ''}`).then(r => r.json());
+      if (!g.ev) throw new Error('no event');
+      const d = await fetch(`${WORKER_URL}/legs/props?sport=${encodeURIComponent(g.sport)}&event=${encodeURIComponent(g.ev)}&bet=${encodeURIComponent(bet)}`).then(r => r.json());
       const folded = o => Object.fromEntries(Object.entries(o || {}).map(([n, v]) => [fold(n), v]));
-      if (d.out) hrOut = true;
-      propOdds[k] = { odds: folded(d.odds), lines: folded(d.lines) };
-    } catch { propOdds[k] = { odds: {}, lines: {} }; }
+      propOdds[k] = { odds: folded(d.odds), td: { 2: folded((d.td || {})[2]), 3: folded((d.td || {})[3]) }, lines: folded(d.lines), alts: folded(d.alts) };
+    } catch { propOdds[k] = NO_PROPS; }
+    // A player picked while the prices were on their way gets them now.
+    if (st.gid === g.id && st.bet === bet && st.player && st.odds === '') fillProp(g);
     render();
   }
-  // Fills the slip from Hard Rock: the 1+ TD price, or the over/under's line
-  // and the chosen side's price. Anything typed stays if Hard Rock has none.
+  // Fills the slip from Hard Rock: the 1+, 2+ or 3+ TD price, or the
+  // over/under's line and the chosen side's price. Anything typed stays if
+  // Hard Rock has none.
   function fillProp(g){
     const p = propsFor(g, st.bet), n = fold(st.player);
     st.hr = false;
-    if (st.bet === 'Anytime TD'){ const v = st.tds === 1 ? p.odds[n] : null; st.odds = v != null ? v : ''; st.hr = v != null; return; }
+    if (st.bet === 'Anytime TD'){ const v = hrAt(g); st.odds = v != null ? v : ''; st.hr = v != null; return; }
     const l = p.lines[n];
     if (!l || !st.side) return;
     st.line = String(l[0]); st.odds = l[st.side === 'Over' ? 1 : 2] ?? ''; st.hr = true;
@@ -718,8 +764,8 @@
     const list = shownGames();
     if (list === 'loading' || list == null) return '<p class="empty">Finding this week\'s games…</p>';
     if (list === 'error') return `<p class="empty bad">Couldn't load the games. <button type="button" class="link-btn" data-sport="${st.sport}">Try again</button></p>`;
-    if (!list.length) return `<p class="empty">No ${esc(st.sport)} games Thursday through Monday.</p>`;
-    let last = '', h = '';
+    if (!list.length) return `<p class="empty">${hrDown[st.sport] ? `No ${esc(st.sport)} games Thursday through Monday.` : `Hard Rock has no ${esc(st.sport)} lines up yet for Thursday through Monday. It posts most a day or two before the game.`}</p>`;
+    let last = '', h = hrDown[st.sport] ? '<p class="fine" style="margin-top:0">Couldn\'t reach Hard Rock just now, so these are ESPN\'s games with DraftKings lines.</p>' : '';
     for (const g of list){
       const d = parts(g.t).day;
       if (d !== last){ h += `<div class="day">${d}</div>`; last = d; }
@@ -742,7 +788,7 @@
   }
   const takenOn = g => others().filter(l => l.game_id === g.id || (l.gametime && gameKey(l) === gameKey({ team: g.a, opponent: g.h, gametime: g.t })));
   const gameHead = (g, open) => `<button type="button" class="gm-head" data-open="${g.id}" aria-expanded="${open}">
-      <span class="tms">${esc(g.a)} <span>at</span> ${esc(g.h)}${!open && st.gid === g.id ? '<span class="pk">Your pick</span>' : ''}<span class="ln">${parts(g.t).time} · ${esc(lineText(g))}${g.odds && g.odds.src === 'DK' && (hrAsked[g.sport] || hrOut) ? ' · DraftKings line' : ''}</span></span>
+      <span class="tms">${esc(g.a)} <span>at</span> ${esc(g.h)}${!open && st.gid === g.id ? '<span class="pk">Your pick</span>' : ''}<span class="ln">${parts(g.t).time} · ${esc(lineText(g))}${g.odds && g.odds.src === 'DK' ? ' · DraftKings line' : ''}</span></span>
       ${monos(takenOn(g))}${CHEV}</button>`;
   const gameRow = g => `<div class="gm-row">${gameHead(g, false)}</div>`;
   function cell(g, bet, side, top, odds){
@@ -754,7 +800,7 @@
       <b>${esc(top)}</b>${bet === 'Money Line' ? '' : `<span>${fmtOdds(odds) || '—'}</span>`}${stop ? `<i class="who">${esc(monogram(stop[0].player))}</i>` : ''}</button>`;
   }
   function gameCard(g){
-    if (!hrAsked[g.sport]) setTimeout(() => loadHr(g.sport));
+    if (!altLines[g.id] && g.ev) setTimeout(() => loadAlt(g));
     const open = st.gid === g.id, o = g.odds || { ml: [null, null], sp: [['', null], ['', null]], tot: [['', null], ['', null]] };
     const tot = totalName(g.sport);
     const row = i => `<span class="tm">${esc(tm(g, i))}</span>
@@ -919,6 +965,8 @@
     same: b => `${b.by} already has this leg: ${b.pick}. Pick something else.`,
     opposite: b => `${b.by} has the other side of this: ${b.pick}. Pick something else.`,
     locked: () => 'Legs are locked for the week.',
+    started: () => 'That game has already started. Pick another.',
+    leg_started: () => 'Your leg\'s game has started, so it\'s locked in.',
     signed_out: () => 'Your sign-in has run out. Tap You and sign in again.',
     bad_odds: () => 'Those odds don\'t look right. Use American odds, like -110 or +150.',
     bad_line: () => 'That line doesn\'t look right. Use a number, like -3.5 or 47.5.',
@@ -1023,7 +1071,13 @@
   }
   mineEl.addEventListener('input', e => {
     const t = e.target;
-    if (t.dataset.f){ st[t.dataset.f] = t.value; saveMsg = ''; refreshSlip(); }
+    if (t.dataset.f){
+      st[t.dataset.f] = t.value; saveMsg = '';
+      // A line Hard Rock offers brings its price with it.
+      const g = t.dataset.f === 'line' && byId(st.gid), p = g ? hrAt(g) : null;
+      if (p != null){ st.odds = p; const o = document.getElementById('f-odds'); if (o) o.value = fmtOdds(p); }
+      refreshSlip();
+    }
     else if ('q' in t.dataset){
       st.q = t.value;
       // The sport chips step aside while you search every sport.
@@ -1305,14 +1359,15 @@
       ${lockMsg ? `<p class="fine">${esc(lockMsg)}</p>` : ''}${onBoardWeek() ? pricedHtml() : ''}`;
     return [`<span>Week numbers</span>${stepperHtml()}`, body];
   }
-  // Shut to members: locked by a commissioner, or past Thursday 1 PM and not
+  // Shut to members: locked by a commissioner, or past Thursday 5 PM and not
   // reopened (for a commissioner, `open` is just the members' window).
   function shut(){ return board.locked || !board.open; }
 
-  // What Lock legs found on Hard Rock: the legs it repriced, and the ones it
-  // left as entered, to check against the bet slip by hand.
+  // What the lock (Lock legs, or Thursday 5 PM on its own) found on Hard
+  // Rock: the legs it repriced, and the ones it left as entered, to check
+  // against the bet slip by hand.
   function pricedHtml(){
-    const p = board.locked && board.priced;
+    const p = shut() && board.priced;
     if (!p || !p.legs || !p.legs.length) return '';
     const found = p.legs.filter(x => x.how === 'updated' || x.how === 'same');
     const changed = p.legs.filter(x => x.how === 'updated'), check = p.legs.filter(x => x.how === 'moved' || x.how === 'kept');
@@ -1581,8 +1636,8 @@
   }
   addEventListener('rl-auth', loadBoard);
   // Everyone else's legs land while you look: every 45 seconds, and on return.
-  setInterval(() => { if (document.visibilityState === 'visible' && !saving) loadBoard(); }, 45000);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') loadBoard(); });
+  setInterval(() => { if (document.visibilityState === 'visible' && !saving) { loadBoard(); refreshLines(); } }, 45000);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { loadBoard(); refreshLines(); } });
   loadBoard();
 </script>
 <script src="track.js?v=0cbf34b9" defer></script>

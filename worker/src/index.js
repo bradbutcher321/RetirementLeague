@@ -60,8 +60,8 @@
  * GET/POST /bets, POST /bets/answer|cancel|settle -> side bets (see bets.js, audit XI #20).
  *
  * Required setup:
- *   - Secrets:     ESPN_SWID, ESPN_S2, GITHUB_PAT, PARLAY_PIN, AUTH_SECRET,
- *                  ODDS_API_KEY   (wrangler secret put ...)
+ *   - Secrets:     ESPN_SWID, ESPN_S2, GITHUB_PAT, PARLAY_PIN, AUTH_SECRET
+ *                  (wrangler secret put ...)
  *   - Plain vars:  ESPN_LEAGUE_ID, ESPN_YEAR, ALLOWED_ORIGIN
  *   - KV namespace bound as: COOLDOWN_KV (already existed for the old design)
  *   - D1 table `cache` in DB (schema.sql)
@@ -77,7 +77,7 @@ import { getDraft } from "./draft.js";
 import { feedBoard, getFeed, recordScoreEvents } from "./scoreFeed.js";
 import { cached } from "./cache.js";
 import { AUTH_ROUTES, sessionManager } from "./auth.js";
-import { LEG_ROUTES, guardSavedWeek, mirrorSavedWeek } from "./legs.js";
+import { LEG_ROUTES, autoLock, guardSavedWeek, mirrorSavedWeek } from "./legs.js";
 import { isCommissioner } from "./roles.js";
 import { ADMIN_ROUTES, siteInfo } from "./admin.js";
 import { VIDEO_ROUTES } from "./videos.js";
@@ -409,6 +409,8 @@ export default {
           tenth ? recordMedianSnapshot(env, dashboard) : null,
           checkPushEvents(env, dashboard),
           checkLegReminders(env),
+          // Thursday 5 PM: the final Hard Rock odds check on the week's legs (legs.js).
+          autoLock(env, at).catch((err) => console.error("Auto lock failed:", err && err.stack || err)),
           checkSantaReminder(env),
           checkSantaHype(env),
           checkSantaRoast(env),

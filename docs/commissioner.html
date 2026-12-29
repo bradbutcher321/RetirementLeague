@@ -466,7 +466,7 @@
   const ALIAS = { signins: 'managers', members: 'managers', push: 'messages', announce: 'messages', health: 'site', refresh: 'site', audit: 'site' };
   const failing = () => ((health || (ov && ov.health)) ? (health || ov.health).checks : []).filter(c => !c.ok);
   const pushOn = n => !!ov && (ov.pushOn || []).includes(n);
-  // After Thursday 1 PM the window closes, which locks the legs whatever the switch says.
+  // After Thursday 5 PM the window closes, which locks the legs whatever the switch says.
   const shut = P => !!P && (P.locked || !P.windowOpen);
 
   function status(k) {
@@ -651,10 +651,11 @@
   }
 
   // ---------- Parlay ----------
-  // What Lock legs found on Hard Rock: the legs it repriced, and the ones it
-  // left as entered, to check against the bet slip by hand.
+  // What the lock (Lock legs, or Thursday 5 PM on its own) found on Hard
+  // Rock: the legs it repriced, and the ones it left as entered, to check
+  // against the bet slip by hand. The Worker sends it only while the week is shut.
   function pricedHtml(P) {
-    const p = P.locked && P.priced;
+    const p = P.priced;
     if (!p || !p.legs || !p.legs.length) return '';
     const found = p.legs.filter(x => x.how === 'updated' || x.how === 'same');
     const changed = p.legs.filter(x => x.how === 'updated'), check = p.legs.filter(x => x.how === 'moved' || x.how === 'kept');
@@ -721,12 +722,10 @@
       `<span class="cm-count${W.phase === 0 ? '' : ' dim'}">${W.phase >= 3 ? `${W.wins} of ${W.slip} hit` : `${P.legsIn.length} of ${P.players.length} in`}</span>`);
     // Legs the grader left for a person: a push, a Coin Toss, a name ESPN spells differently.
     const review = (ov.parlayReview || []).map(r => `<div class="cm-line item is-loss"><div class="cm-main"><div class="cm-name">${esc(r.player)} · ${r.year} Week ${r.week}</div><div class="cm-sub">${esc(r.raw_pick || r.bet_type || '')}</div><div class="cm-sub bad">${esc(r.review)}</div></div><a class="cm-btn dim" href="parlay-legs.html?year=${r.year}&week=${r.week}">Set result</a></div>`).join('');
-    const left = P.oddsLeft;
     const more = panel('More', `<div class="cm-list">
       <a class="cm-li" href="parlay-legs.html"><span class="cm-ic">${I.ticket}</span><div class="cm-main"><div class="cm-name">Parlay Legs board</div><div class="cm-sub">Every leg, any week, or paste Jon's note</div></div><span class="cm-chev">${I.chev}</span></a>
       <a class="cm-li" href="#tables"><span class="cm-ic">${I.table}</span><div class="cm-main"><div class="cm-name">Jon's Tables</div><div class="cm-sub">Season table and any week's legs, ready to copy</div></div><span class="cm-chev">${I.chev}</span></a>
       <div class="cm-li"><span class="cm-ic">${I.sync}</span><div class="cm-main"><div class="cm-name">Parlay data</div><div class="cm-sub">${busy === 'parlay' ? 'Grading…' : 'Grades finished games now instead of on the next check'}</div></div><button type="button" class="cm-btn dim" data-act="run" data-which="parlay"${busy === 'parlay' ? ' disabled' : ''}>Refresh</button></div>
-      <div class="cm-li" style="display:block;padding-top:12px;padding-bottom:12px"><div style="display:flex;justify-content:space-between;gap:10px"><div class="cm-name">Odds credits</div><span class="cm-val">${left == null ? '—' : `${left} of 500`}</span></div><div class="cm-sub">${left == null ? 'Not checked yet this month' : 'Left this month for Hard Rock lines'}</div>${left == null ? '' : `<div class="cm-bar"><i style="width:${Math.max(0, Math.min(100, left / 5))}%"></i></div>`}</div>
     </div>`);
     const chip = W.result === 'Win' ? '<span class="cm-count green">Hit</span>' : W.result === 'Loss' ? '<span class="cm-count red">Dead</span>'
       : W.phase === 3 ? '<span class="cm-count green">Placed</span>' : W.phase === 1 ? '<span class="cm-count dim">Locked</span>' : `<span class="cm-count ${P.locked ? 'dim' : 'green'}">${P.locked ? 'Locked' : 'Open'}</span>`;
@@ -890,7 +889,7 @@
   const ANN_TPL = () => {
     const P = ov.parlay;
     return [
-      ['Legs lock', P ? `Parlay legs lock ${etDay(P.locksAt)} ET. Put yours in on the Parlay tab.` : 'Parlay legs lock Thursday at 1 PM ET. Put yours in on the Parlay tab.'],
+      ['Legs lock', P ? `Parlay legs lock ${etDay(P.locksAt)} ET. Put yours in on the Parlay tab.` : 'Parlay legs lock Thursday at 5 PM ET. Put yours in on the Parlay tab.'],
       ['Payout', 'The parlay hit. The payout split is up on Parlay Results.'],
       ['Draft', ov.draft ? `The draft is ${draftText(ov.draft.at)} ET.` : 'The draft date is set. See you there.'],
       ['Custom', ''],
@@ -900,7 +899,7 @@
     const P = ov.parlay, miss = P && !shut(P) ? P.missing : [];
     const off = names.filter(n => !pushOn(n));
     return [
-      ['Legs lock', miss.length ? nudgeText(miss) : `Parlay legs lock Thursday at 1 PM ET. Put yours in: ${siteLink('parlay-legs.html')}`],
+      ['Legs lock', miss.length ? nudgeText(miss) : `Parlay legs lock Thursday at 5 PM ET. Put yours in: ${siteLink('parlay-legs.html')}`],
       ['Turn on notifications', `${HOWTO}\n${siteLink('./')}${off.length ? `\n\n(${list(off)})` : ''}`],
       ['Custom', ''],
     ];
@@ -929,7 +928,7 @@
     return `<div class="cm-split">${cur ? `<div>${cur}${form}</div>` : form}${before || ''}</div>`;
   }
   const TEMPLATES = [
-    ['Legs lock soon', 'Parlay legs lock Thursday at 1 PM', 'Enter your leg on the Parlay tab.'],
+    ['Legs lock soon', 'Parlay legs lock Thursday at 5 PM', 'Enter your leg on the Parlay tab.'],
     ['Lineups', 'Set your lineup', 'Games start soon.'],
     ['Custom', '', ''],
   ];

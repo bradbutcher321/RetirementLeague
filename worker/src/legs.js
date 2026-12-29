@@ -3,7 +3,8 @@
  * week (docs/parlay-legs.html).
  *
  * The window opens Tuesday 12:00 AM Eastern, after Monday Night Football,
- * and locks Thursday 1:00 PM Eastern. The week is the one after the last
+ * and locks Thursday 5:00 PM Eastern (LOCK_HOUR). A leg whose game has
+ * already kicked off by then can't be changed by its manager. The week is the one after the last
  * week saved (parlay weeks are the league's own count, not the NFL's), and
  * once anyone saves a leg in a window, that window keeps that week.
  *
@@ -21,47 +22,47 @@
  * GET  /legs                -> { year, week, open, locksAt, opensAt, players,
  *                                legs, me } (me only with a signed-in key)
  * POST /legs  { leg } | { remove: true }   Authorization: Bearer <key>
- * GET  /legs/games?sport=   -> { events } Hard Rock's lines for the window
- *                              (Thu-Mon); the page matches them to ESPN's
- *                              schedule, which it reads itself. It asks only
- *                              once a game of that sport is opened; with
- *                              &cached=1 (the list) it gets the last copy,
- *                              never a new one
- * GET  /legs/props?sport=&game=&bet= -> one player bet for one ESPN game:
- *                              { odds: {player: price} } for Anytime TD,
- *                              { lines: {player: [line, over, under]} } for
- *                              the over/unders. Asked only when a bet type is
- *                              tapped, 1 credit, kept 8 hours for everyone
+ * GET  /legs/games?sport=   -> { events } Hard Rock's games for the window
+ *                              (Thu-Mon) with each one's money line, spread
+ *                              and total, read again once the copy is 30
+ *                              minutes old. The page lists only these games
+ *                              (matched to ESPN's schedule, which it reads
+ *                              itself). { down: true } when Hard Rock can't
+ *                              be reached and there is no copy
+ * GET  /legs/game?sport=&event= -> one game's other lines:
+ *                              { sp: {team: {line: price}}, tot: {Over, Under} }
+ * GET  /legs/props?sport=&event=&bet= -> one player bet for one game:
+ *                              { odds: {player: price}, td: {2: {..}, 3: {..}} }
+ *                              for Anytime TD; { lines: {player: [line, over,
+ *                              under]}, alts: {player: {line: [over, under]}} }
+ *                              for the over/unders. Asked when a bet type is
+ *                              tapped, kept 30 minutes for everyone
  * POST /legs/lock { locked } -> a commissioner locks the week's legs for
  *                              everyone else once the bet is live (or unlocks
  *                              them); commissioners can still edit. Locking
  *                              also reprices every leg at Hard Rock's odds
  *                              of that minute (priceAtLock). Unlocking after
- *                              Thursday 1 PM reopens the week to everyone
+ *                              Thursday 5 PM reopens the week to everyone
  *                              until a commissioner locks it again or the
  *                              next window opens (reopenKey)
  *
- * Lines come from Hard Rock Bet through The Odds API (secret ODDS_API_KEY):
- * the Florida book first, then Hard Rock's main book, which also has
- * college football; Florida's doesn't. A game neither lists keeps the
- * DraftKings line ESPN's scoreboard carries. The schedule itself is read
- * by the page: ESPN's site API turns away requests from Cloudflare's
- * servers (see fetchNflScoreboard in espn.js), never a browser's. The free plan is 500 credits a
- * month; a sport's lines cost 3 and are kept 4 hours, a game's touchdown
- * bets cost 1 per bet type and are kept 8, and nothing is fetched once
- * fewer than ODDS_RESERVE credits are left. Finding a game's Odds API id
- * (the events list) is free.
+ * Thursday 5 PM locks the week on its own, and the first cron run after it
+ * (autoLock) does the same final odds check a commissioner's Lock does,
+ * unless a commissioner already locked the week.
+ *
+ * Lines come straight from Hard Rock Bet Florida (hardrock.js): free, no
+ * key. The schedule itself is read by the page: ESPN's site API turns away
+ * requests from Cloudflare's servers (see fetchNflScoreboard in espn.js),
+ * never a browser's.
  */
 import { sessionManager } from "./auth.js";
 import { cached } from "./cache.js";
 import { isCommissioner, logAction } from "./roles.js";
 import { autoSacko, syncLegs } from "./parlayData.js";
+import { HR_SPORTS, eventMarkets, hrBet, listEvents, propKeyFor, sportLines } from "./hardrock.js";
 
-const ODDS_API = "https://api.the-odds-api.com/v4/sports";
-const BOOKS = ["hardrockbet_fl", "hardrockbet"];
-const ODDS_RESERVE = 30;
-const ODDS_LEFT_KEY = "legs:odds-left";
-const ODDS_RECHECK_KEY = "legs:odds-recheck";
+// Thursday, Eastern, when the week's legs lock on their own.
+const LOCK_HOUR = 17;
 // Who may enter any manager's leg, not just their own, and save a whole week:
 // isCommissioner() in roles.js (Brad and Jon, plus whoever they add).
 
@@ -73,14 +74,6 @@ export const BET_TYPES = ["Money Line", "Spread", "Alt Spread", "1st Half Spread
 const TEAM_LINE_VS = ["Spread", "Alt Spread", "1st Half Spread"];
 const TOTAL_VS = ["Total Points", "Total Goals", "Total Rounds"];
 const PLAYER_ONLY = ["Anytime TD", "Coin Toss"];
-
-// The Odds API's key for each board sport Hard Rock has lines worth the
-// credits for. Futbol stays on DraftKings: six leagues would cost 18
-// credits a look.
-const ODDS_KEYS = {
-  NFL: "americanfootball_nfl", NCAAF: "americanfootball_ncaaf", NBA: "basketball_nba",
-  NCAAM: "basketball_ncaab", NHL: "icehockey_nhl", MLB: "baseball_mlb",
-};
 
 // ---------- Eastern time ----------
 const ET = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit",
@@ -112,10 +105,10 @@ export function legWindow(now = new Date()) {
   const p = etParts(now);
   const sinceTue = (p.dow + 5) % 7; // Tue 0 ... Mon 6
   const tue = addDays(p.date, -sinceTue);
-  const locks = `${addDays(tue, 2)}T13:00:00`;
+  const locks = `${addDays(tue, 2)}T${LOCK_HOUR}:00:00`;
   return {
     tue,
-    open: sinceTue < 2 || (sinceTue === 2 && p.hour < 13),
+    open: sinceTue < 2 || (sinceTue === 2 && p.hour < LOCK_HOUR),
     locksAt: etMs(locks),
     opensAt: etMs(`${addDays(tue, 7)}T00:00:00`),
     days: [2, 3, 4, 5, 6].map((i) => addDays(tue, i).replace(/-/g, "")),
@@ -204,7 +197,7 @@ async function weekLegs(env, wk, win) {
   return out;
 }
 const lockKey = (wk) => `legs:locked:${wk.year}:${wk.week}`;
-// Set (to the window's Tuesday) when a commissioner unlocks after Thursday 1 PM.
+// Set (to the window's Tuesday) when a commissioner unlocks after Thursday 5 PM.
 const reopenKey = (wk) => `legs:reopened:${wk.year}:${wk.week}`;
 const pickFields = (r) => Object.fromEntries(LEG_FIELDS.map((f) => [f, f === "odds" ? r.odds : r[f] || ""]));
 
@@ -246,7 +239,7 @@ async function board(env, request) {
   // the bet is live; a commissioner can still edit (open stays true for them).
   const [lockVal, reopenVal] = await Promise.all([env.COOLDOWN_KV.get(lockKey(wk)), env.COOLDOWN_KV.get(reopenKey(wk))]);
   const locked = !!lockVal;
-  // Past Thursday 1 PM the window stays shut unless a commissioner reopened it.
+  // Past Thursday 5 PM the window stays shut unless a commissioner reopened it.
   const reopened = !win.open && reopenVal === win.tue;
   const windowOpen = win.open || reopened;
   // A commissioner can enter or fix a leg at any time (canEnter); `open` is
@@ -256,8 +249,9 @@ async function board(env, request) {
     locked: windowOpen && locked, reopened, locksAt: win.locksAt, opensAt: win.opensAt,
     days: win.days, players: stats?.players || [], legs: await weekLegs(env, wk, win), me: me ? me.manager : null,
     commish, asOf: Date.now(),
-    // Hard Rock's odds from the last Lock legs, for commissioners to check the slip against.
-    priced: commish && locked ? await env.COOLDOWN_KV.get(pricedKey(wk), "json") : null,
+    // Hard Rock's odds from the lock (a commissioner's, or Thursday 5 PM's), for
+    // commissioners to check the slip against.
+    priced: commish && (locked || !windowOpen) ? await env.COOLDOWN_KV.get(pricedKey(wk), "json") : null,
     _wk: wk, _win: win,
   };
 }
@@ -280,6 +274,11 @@ async function saveLeg(request, env) {
   if (player !== who.manager && !commish) return { status: 403, body: { error: "not_commissioner" } };
   if (!b.players.includes(player)) return { status: 403, body: { error: "not_a_player" } };
   const now = Date.now();
+  // The lock is Thursday 5 PM, and some weeks have a game before it (a bowl,
+  // Thanksgiving): once a leg's game has kicked off, its manager can't swap
+  // it or take it down, and nobody picks a game that has started.
+  const started = (l) => !!(l && l.gametime) && etMs(l.gametime) <= now;
+  if (!commish && started(b.legs.find((l) => l.player === player))) return { status: 403, body: { error: "leg_started", ...publicBoard(b), me: who.manager, commish } };
 
   if (body.remove) {
     await env.PARLAY_DB.prepare("UPDATE leg_entries SET removed = 1, updated = ?1 WHERE year = ?2 AND week = ?3 AND player = ?4")
@@ -287,6 +286,7 @@ async function saveLeg(request, env) {
   } else {
     const leg = cleanLeg(body.leg);
     if (leg.error) return { status: 400, body: { error: leg.error } };
+    if (!commish && started(leg)) return { status: 400, body: { error: "started" } };
     const hits = b.legs.filter((l) => l.player !== player).map((l) => [l, clash(leg, l)]);
     const stop = hits.find((h) => h[1] === "same") || hits.find((h) => h[1] === "opposite");
     if (stop) return { status: 409, body: { error: stop[1], by: stop[0].player, pick: pickText(stop[0]), ...publicBoard(b), me: who.manager, commish } };
@@ -316,16 +316,10 @@ async function saveLock(request, env) {
   if (body.locked) {
     await env.COOLDOWN_KV.put(lockKey(b._wk), "1", { expirationTtl: 14 * 24 * 3600 });
     // Hard Rock's odds right now, for the bet about to be placed.
-    const report = await priceAtLock(env, b).catch((err) => { console.error("Lock odds:", err); return null; });
-    if (report) {
-      await env.COOLDOWN_KV.put(pricedKey(b._wk), JSON.stringify({ at: Date.now(), legs: report }), { expirationTtl: 14 * 24 * 3600 });
-      if (await savePrices(env, b, report)) await syncLegs(env, b._wk).catch((err) => console.error("Lock sync failed:", err && err.stack || err));
-      const n = (h) => report.filter((r) => h.includes(r.how)).length;
-      note = ` · Hard Rock odds on ${n(["updated", "same"])} of ${report.length}, ${n(["updated"])} changed`;
-    }
+    note = await lockPrices(env, b);
   } else {
     await env.COOLDOWN_KV.delete(lockKey(b._wk));
-    // After Thursday 1 PM, unlocking reopens the week to everyone.
+    // After Thursday 5 PM, unlocking reopens the week to everyone.
     if (!b._win.open) {
       await env.COOLDOWN_KV.put(reopenKey(b._wk), b._win.tue, { expirationTtl: 14 * 24 * 3600 });
       note = " after the Thursday lock";
@@ -384,144 +378,84 @@ export async function mirrorSavedWeek(env, picks) {
 }
 
 // ---------- Hard Rock lines ----------
-/** One Odds API call that costs nothing (the sports and events lists),
- * noting the credits left from its answer. */
-async function oddsApiFree(env, url) {
-  const res = await fetch(`${url}${url.includes("?") ? "&" : "?"}apiKey=${env.ODDS_API_KEY}`);
-  const remaining = res.headers.get("x-requests-remaining");
-  // Kept a week at most: the plan resets monthly, and a stale low count
-  // would otherwise keep Hard Rock off for good.
-  if (remaining != null) await env.COOLDOWN_KV.put(ODDS_LEFT_KEY, remaining, { expirationTtl: 7 * 24 * 3600 });
-  if (!res.ok) throw new Error(`Odds API ${res.status}`);
-  return res.json();
-}
-/** One Odds API call, unless the month's credits are nearly gone. When they
- * look gone, a free call at most once an hour checks whether the month has
- * reset. */
-async function oddsApi(env, url) {
-  let left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
-  if (left != null && Number(left) < ODDS_RESERVE && !(await env.COOLDOWN_KV.get(ODDS_RECHECK_KEY))) {
-    await env.COOLDOWN_KV.put(ODDS_RECHECK_KEY, "1", { expirationTtl: 3600 });
-    await oddsApiFree(env, ODDS_API).catch(() => null);
-    left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
-  }
-  if (left != null && Number(left) < ODDS_RESERVE) throw new Error("odds_budget");
-  return oddsApiFree(env, url);
-}
-
-/** Whether the month's credits are used up, so the page can say why a game
- * shows DraftKings' line instead of Hard Rock's. */
-async function oddsOut(env) {
-  const left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
-  return left != null && Number(left) < ODDS_RESERVE;
-}
-
-const oddsWindow = (win) => {
-  const iso = (d) => new Date(d).toISOString().replace(/\.\d{3}Z$/, "Z");
+// Read again once a copy is 30 minutes old, whoever opens the page; a read
+// that fails serves the last copy (cached()).
+const LINES_AGE = 30 * 60;
+const linesKey = (sport, win) => `legs:hr2:${sport}:${win.days[0]}`;
+/** The window's games: Thursday 12 AM Eastern through the small hours of Tuesday. */
+const span = (win) => {
   const thu = `${win.days[0].slice(0, 4)}-${win.days[0].slice(4, 6)}-${win.days[0].slice(6)}`;
-  return `commenceTimeFrom=${iso(etMs(`${thu}T00:00:00`))}&commenceTimeTo=${iso(etMs(`${addDays(thu, 5)}T06:00:00`))}`;
+  return [etMs(`${thu}T00:00:00`), etMs(`${addDays(thu, 5)}T06:00:00`)];
 };
-
-/** Hard Rock's lines for a sport's window: [{id, at, home, away, markets}],
- * Florida's book where it has the game, Hard Rock's main book otherwise. */
-const LINES_AGE = 8 * 3600;
+/** Hard Rock's games for a sport's window with their main lines:
+ * [{id, at, home, away, markets}]. Throws when Hard Rock can't be reached
+ * and nothing is saved. */
 function hardRock(env, sport, win) {
-  if (!env.ODDS_API_KEY || !ODDS_KEYS[sport]) return Promise.resolve([]);
-  return cached(env, linesKey(sport, win), LINES_AGE, () => fetchLines(env, sport, win))
-    .catch((err) => { console.error("Hard Rock lines:", String(err)); return []; });
-}
-const linesKey = (sport, win) => `legs:hr:${sport}:${win.days[0]}`;
-async function fetchLines(env, sport, win) {
-  const events = await oddsApi(env, `${ODDS_API}/${ODDS_KEYS[sport]}/odds?bookmakers=${BOOKS.join(",")}&markets=h2h,spreads,totals&oddsFormat=american&${oddsWindow(win)}`);
-  return events.map((e) => {
-    const book = BOOKS.map((k) => e.bookmakers.find((b) => b.key === k)).find(Boolean);
-    return { id: e.id, at: Date.parse(e.commence_time), home: e.home_team, away: e.away_team, markets: book ? book.markets : [] };
-  }).filter((e) => e.markets.length);
-}
-/** This minute's lines, never the cache's (a failed call throws instead of
- * falling back to an old copy); the board's cache takes them too. */
-async function freshLines(env, sport, win) {
-  if (!env.ODDS_API_KEY) throw new Error("no_key");
-  const events = await fetchLines(env, sport, win);
-  await cached(env, linesKey(sport, win), 0, async () => events);
-  return events;
-}
-
-/** The last copy of a sport's lines if it's young enough, never a new one. */
-async function cachedLines(env, sport, win) {
-  try {
-    const row = await env.DB.prepare("SELECT fetched_at, data FROM cache WHERE k = ?1").bind(linesKey(sport, win)).first();
-    return row && Date.now() / 1000 - row.fetched_at < LINES_AGE ? JSON.parse(row.data) : [];
-  } catch { return []; }
+  return cached(env, linesKey(sport, win), LINES_AGE, () => sportLines(env, sport, ...span(win)));
 }
 
 async function getGames(request, env) {
-  const url = new URL(request.url), sport = url.searchParams.get("sport");
-  if (!ODDS_KEYS[sport] && sport !== "Futbol") return { status: 400, body: { error: "bad_sport" } };
-  const win = legWindow();
-  const events = url.searchParams.has("cached") ? (ODDS_KEYS[sport] ? await cachedLines(env, sport, win) : []) : await hardRock(env, sport, win);
-  return { status: 200, body: { sport, events, out: await oddsOut(env) } };
+  const sport = new URL(request.url).searchParams.get("sport");
+  if (!HR_SPORTS[sport]) return { status: 400, body: { error: "bad_sport" } };
+  const events = await hardRock(env, sport, legWindow()).catch((err) => { console.error("Hard Rock lines:", sport, String(err)); return null; });
+  return { status: 200, body: events ? { sport, events } : { sport, events: [], down: true } };
 }
 
-/** Hard Rock's games in the window, ids and teams only: free. */
-function hrEvents(env, sport, win) {
-  return cached(env, `legs:ev:${sport}:${win.days[0]}`, 3 * 3600, async () =>
-    (await oddsApiFree(env, `${ODDS_API}/${ODDS_KEYS[sport]}/events?${oddsWindow(win)}`))
-      .map((e) => ({ id: e.id, at: Date.parse(e.commence_time), home: e.home_team, away: e.away_team })));
+/** The game the page asked about, only if Hard Rock lists it this window,
+ * so the Worker never fetches an id someone made up. */
+async function listedEvent(request, env) {
+  const url = new URL(request.url), sport = url.searchParams.get("sport"), id = url.searchParams.get("event") || "";
+  if (!HR_SPORTS[sport] || !/^\d+$/.test(id)) return null;
+  const events = await hardRock(env, sport, legWindow()).catch(() => []);
+  return events.some((e) => e.id === id) ? { sport, id, bet: url.searchParams.get("bet") || "" } : null;
 }
 
-/** One market's prices from a book's answer: Yes prices by player for a
- * yes/no bet; for an over/under, the player's main line, the one whose two
- * sides are priced closest together, as [line, over, under]. */
+/** One game's other spreads and totals: {sp: {team: {line: price}}, tot:
+ * {Over: {line: price}, Under: {..}}}. */
+async function getGame(request, env) {
+  const q = await listedEvent(request, env);
+  if (!q) return { status: 400, body: { error: "bad_game" } };
+  const got = await cached(env, `legs:hrg:${q.id}`, LINES_AGE, async () => {
+    const markets = await eventMarkets(env, q.sport, q.id);
+    const by = (key) => {
+      const out = {};
+      for (const o of markets.find((m) => m.key === key)?.outcomes || []) (out[o.name] ||= {})[o.point] = o.price;
+      return out;
+    };
+    return { sp: by("alternate_spreads"), tot: by("alternate_totals") };
+  }).catch((err) => { console.error("Hard Rock game:", String(err)); return null; });
+  return { status: 200, body: got || { sp: {}, tot: {} } };
+}
+
+/** A player bet's prices from its market: Yes prices by player for a yes/no
+ * bet; for an over/under, each player's main line (the first, see
+ * toMarkets) as [line, over, under], and every line in alts. */
 function propPrices(market) {
-  const odds = {}, by = {};
+  const odds = {}, lines = {}, alts = {};
   for (const o of market?.outcomes || []) {
     if (!o.description) continue;
-    if (o.name === "Yes") odds[o.description] = o.price;
-    else if ((o.name === "Over" || o.name === "Under") && o.point != null) {
-      const p = (by[o.description] ||= {}), k = String(o.point);
-      (p[k] ||= { line: o.point })[o.name] = o.price;
-    }
+    if (o.name === "Yes") odds[o.description] ??= o.price;
+    else if (o.point != null) ((alts[o.description] ||= {})[o.point] ||= [null, null])[o.name === "Over" ? 0 : 1] = o.price;
   }
-  const dec = (a) => (a > 0 ? a / 100 + 1 : 100 / -a + 1);
-  const lines = {};
-  for (const [name, points] of Object.entries(by)) {
-    const both = Object.values(points).filter((x) => x.Over != null && x.Under != null);
-    const pick = both.sort((a, b) => Math.abs(dec(a.Over) - dec(a.Under)) - Math.abs(dec(b.Over) - dec(b.Under)))[0];
-    if (pick) lines[name] = [pick.line, pick.Over, pick.Under];
+  for (const [name, points] of Object.entries(alts)) {
+    const main = Object.entries(points).find(([, v]) => v[0] != null && v[1] != null);
+    if (main) lines[name] = [Number(main[0]), main[1][0], main[1][1]];
   }
-  return { odds, lines };
+  return { odds, lines, alts };
 }
 
-/** Hard Rock's prices for one player bet in one game (an ESPN game id),
- * asked only when someone taps that bet type. Only for a game Hard Rock
- * lists in the window, so a made-up id can't spend credits. */
+/** Hard Rock's prices for one player bet in one game, asked when someone
+ * taps that bet type. */
 async function getProps(request, env) {
-  const url = new URL(request.url);
-  const sport = url.searchParams.get("sport"), gameId = url.searchParams.get("game"), evId = url.searchParams.get("event");
-  const bet = url.searchParams.get("bet") || "Anytime TD";
-  const market = !GAME_BETS.includes(bet) && LOCK_MARKETS[bet] ? LOCK_MARKETS[bet][0] : null;
-  if (!ODDS_KEYS[sport] || !market || (!gameId && !evId)) return { status: 400, body: { error: "bad_game" } };
-  const none = { status: 200, body: { odds: {}, lines: {} } };
-  if (!env.ODDS_API_KEY) return none;
-  const win = legWindow();
-  const events = await hrEvents(env, sport, win).catch(() => []);
-  let e = evId ? events.find((x) => x.id === evId) : null;
-  if (!e && gameId) {
-    const game = await cached(env, `legs:espn:${sport}:${gameId}`, 24 * 3600, async () => {
-      const g = await espnGame(sport, gameId);
-      if (!g) throw new Error("espn");
-      return g;
-    }).catch(() => null);
-    if (game) e = findEvent(events, {}, game);
-  }
-  if (!e) return none;
-  const got = await cached(env, `legs:prop:${e.id}:${market}`, 8 * 3600, async () => {
-    const data = await oddsApi(env, `${ODDS_API}/${ODDS_KEYS[sport]}/events/${e.id}/odds?bookmakers=${BOOKS.join(",")}&markets=${market}&oddsFormat=american`);
-    const m = BOOKS.map((k) => (data.bookmakers || []).find((b) => b.key === k)?.markets?.find((x) => x.key === market)).find(Boolean);
-    return propPrices(m);
-  }).catch(() => null);
-  return got ? { status: 200, body: got } : { status: 200, body: { ...none.body, out: await oddsOut(env) } };
+  const q = await listedEvent(request, env);
+  const key = q && propKeyFor(q.bet);
+  if (!key) return { status: 400, body: { error: "bad_game" } };
+  const got = await cached(env, `legs:hrp:${q.id}:${key}`, LINES_AGE, async () => {
+    const markets = await eventMarkets(env, q.sport, q.id, [q.bet]);
+    const yes = (k) => propPrices(markets.find((m) => m.key === k)).odds;
+    return { ...propPrices(markets.find((m) => m.key === key)), ...(q.bet === "Anytime TD" ? { td: { 2: yes("player_tds_2"), 3: yes("player_tds_3") } } : {}) };
+  }).catch((err) => { console.error("Hard Rock props:", String(err)); return null; });
+  return { status: 200, body: got || { odds: {}, lines: {}, alts: {} } };
 }
 
 // ---------- Hard Rock's odds at lock ----------
@@ -531,22 +465,20 @@ async function getProps(request, env) {
 // it doesn't list, or whose line it has moved off, keeps the odds entered,
 // and the report says why, so a commissioner knows which to check by hand.
 
-// The Odds API's markets for each bet type, tried in order. h2h, spreads and
-// totals come with the sport's lines; the rest cost a credit each per game.
-const LOCK_MARKETS = {
-  "Money Line": ["h2h"], Spread: ["spreads", "alternate_spreads"], "Alt Spread": ["spreads", "alternate_spreads"],
-  "1st Half Spread": ["spreads_h1"], "Total Points": ["totals", "alternate_totals"], "Total Goals": ["totals", "alternate_totals"],
-  "Anytime TD": ["player_anytime_td"], "Passing TD": ["player_pass_tds", "player_pass_tds_alternate"],
-  "Passing Yards": ["player_pass_yds", "player_pass_yds_alternate"], "Receiving Yards": ["player_reception_yds", "player_reception_yds_alternate"],
-  Receptions: ["player_receptions", "player_receptions_alternate"], "Total Yards": ["player_rush_reception_yds", "player_rush_reception_yds_alternate"],
-  Interceptions: ["player_pass_interceptions"], "Player Points": ["player_points", "player_points_alternate"],
-  "Home Runs": ["batter_home_runs", "batter_home_runs_alternate"],
-};
+// The keys a leg's price is looked for under, in order (hardrock.js names
+// them). A "2x" or "3x" touchdown leg is Hard Rock's 2+ / 3+ TDs.
+const tdCount = (l) => { const m = /^(\d+)x\s+/i.exec(l.player_prop || ""); return m ? Number(m[1]) : 1; };
+const lockKeys = (l) => l.bet_type === "Money Line" ? ["h2h"]
+  : l.bet_type === "Spread" || l.bet_type === "Alt Spread" ? ["spreads", "alternate_spreads"]
+  : l.bet_type === "1st Half Spread" ? ["spreads_h1"]
+  : TOTAL_VS.includes(l.bet_type) ? ["totals", "alternate_totals"]
+  : l.bet_type === "Anytime TD" && tdCount(l) > 1 ? [`player_tds_${tdCount(l)}`]
+  : [propKeyFor(l.bet_type)];
 const TEAM_BETS = ["Money Line", ...TEAM_LINE_VS];
 const GAME_BETS = [...TEAM_BETS, ...TOTAL_VS];
 // ESPN's page-data host for one game (cdn.espn.com answers the Worker; see
 // fetchNflScoreboard in espn.js).
-const ESPN_CORE = { NFL: "nfl", NCAAF: "college-football", NBA: "nba", NCAAM: "mens-college-basketball", NHL: "nhl", MLB: "mlb" };
+const ESPN_CORE = { NFL: "nfl/game", NCAAF: "college-football/game", NBA: "nba/game", NCAAM: "mens-college-basketball/game", NHL: "nhl/game", MLB: "mlb/game", Futbol: "soccer/match" };
 const pricedKey = (wk) => `legs:priced:${wk.year}:${wk.week}`;
 const signed = (n) => (n > 0 ? "+" : "") + n;
 
@@ -555,7 +487,9 @@ const nameHit = (book, name) => { const b = fold(book), n = fold(name); return !
 /** A book's team name against ESPN's [displayName, location, name] (sameTeam on the page). */
 const sameTeam = (name, [display, location, nick]) => {
   const n = fold(name);
-  return n === fold(display) || (!!fold(location) && n.startsWith(fold(location)) && n.endsWith(fold(nick))) || n === fold(location);
+  return n === fold(display) || (!!fold(location) && n.startsWith(fold(location)) && n.endsWith(fold(nick))) || n === fold(location)
+    // Hard Rock names a pro team by its nickname alone ("Dolphins"), and some clubs short ("Brighton").
+    || n === fold(nick) || (n.length >= 5 && fold(display).startsWith(n));
 };
 /** The event team the leg backs: the one its name matches, or the one its opponent's doesn't. */
 function legTeam(ev, l) {
@@ -584,7 +518,7 @@ export function findEvent(events, l, game) {
 /** ESPN's two teams and kickoff for a game id, or null. */
 async function espnGame(sport, id) {
   if (!ESPN_CORE[sport] || !/^\d+$/.test(id || "")) return null;
-  const res = await fetch(`https://cdn.espn.com/core/${ESPN_CORE[sport]}/game?xhr=1&gameId=${id}`, { headers: { Accept: "application/json" } });
+  const res = await fetch(`https://cdn.espn.com/core/${ESPN_CORE[sport]}?xhr=1&gameId=${id}`, { headers: { Accept: "application/json" } });
   if (!res.ok) return null;
   const c = (await res.json())?.gamepackageJSON?.header?.competitions?.[0];
   const side = (k) => { const t = c?.competitors?.find((x) => x.homeAway === k)?.team; return t ? [t.displayName, t.location, t.name] : null; };
@@ -592,32 +526,20 @@ async function espnGame(sport, id) {
   return home && away && c.date ? { home, away, at: Date.parse(c.date) } : null;
 }
 
-/** One game's extra markets from Hard Rock, Florida's book first, market by
- * market. A sport that doesn't have one of the markets fails the whole call,
- * so then each is asked for on its own. */
-async function eventMarkets(env, sport, id, keys) {
-  const ask = async (list) => {
-    const data = await oddsApi(env, `${ODDS_API}/${ODDS_KEYS[sport]}/events/${id}/odds?bookmakers=${BOOKS.join(",")}&markets=${list.join(",")}&oddsFormat=american`);
-    return list.map((k) => BOOKS.map((bk) => (data.bookmakers || []).find((b) => b.key === bk)?.markets?.find((m) => m.key === k)).find(Boolean)).filter(Boolean);
-  };
-  try { return await ask(keys); } catch (err) {
-    if (keys.length === 1 || String(err.message) === "odds_budget") throw err;
-    return (await Promise.all(keys.map((k) => ask([k]).catch(() => [])))).flat();
-  }
-}
-
 /** The leg's price in one market: {hit} at its own line, and {near}, the
  * line Hard Rock has for that side now (for the report). */
 function priceIn(market, l, team) {
   const line = l.line === "" ? null : Number(l.line);
   const side = l.bet_type === "Anytime TD" ? "Yes" : l.side;
-  const mine = (market.outcomes || []).filter((o) => TEAM_BETS.includes(l.bet_type) ? o.name === team
+  const player = fold(String(l.player_prop || "").replace(/^\d+x\s+/i, ""));
+  const mine = (market.outcomes || []).filter((o) => TEAM_BETS.includes(l.bet_type) ? fold(o.name) === fold(team)
     : GAME_BETS.includes(l.bet_type) ? o.name === side
-    : o.name === side && fold(o.description) === fold(l.player_prop));
+    : o.name === side && fold(o.description) === player);
   return { hit: line == null ? mine[0] : mine.find((o) => Number(o.point) === line), near: mine[0] };
 }
 function tryPrice(x, markets) {
-  for (const k of LOCK_MARKETS[x.l.bet_type]) {
+  const keys = lockKeys(x.l);
+  for (const k of keys) {
     const m = markets.find((mm) => mm.key === k);
     if (!m) continue;
     const { hit, near } = priceIn(m, x.l, x.team);
@@ -625,7 +547,7 @@ function tryPrice(x, markets) {
       Object.assign(x.r, { odds: hit.price, how: hit.price === Number(x.l.odds) ? "same" : "updated", why: "" });
       return true;
     }
-    if (near && near.point != null && k === LOCK_MARKETS[x.l.bet_type][0]) x.now = `${TEAM_LINE_VS.includes(x.l.bet_type) ? signed(near.point) : `${x.l.side} ${near.point}`} (${fmtOdds(near.price)})`;
+    if (near && near.point != null && k === keys[0]) x.now = `${TEAM_LINE_VS.includes(x.l.bet_type) ? signed(near.point) : `${x.l.side} ${near.point}`} (${fmtOdds(near.price)})`;
   }
   return false;
 }
@@ -639,19 +561,19 @@ export async function priceAtLock(env, b) {
   for (const x of rows) {
     const l = x.l;
     if (l.bet_type === "Other") x.r.why = "Typed in";
-    else if (!LOCK_MARKETS[l.bet_type] || !ODDS_KEYS[l.sport] || /^\d+x\s/i.test(l.player_prop)) x.r.why = "Hard Rock's line isn't pulled for this bet";
+    else if (!hrBet(l.bet_type) || !HR_SPORTS[l.sport] || tdCount(l) > 3) x.r.why = "Hard Rock's line isn't pulled for this bet";
     else if (!l.gametime || etMs(l.gametime) <= now) x.r.why = "The game has started";
     else todo.push(x);
   }
 
-  // Each sport's lines once (3 credits), then each leg's game in them.
+  // Each sport's games, then each leg's game among them.
   const sports = [...new Set(todo.map((x) => x.l.sport))];
-  const lines = Object.fromEntries(await Promise.all(sports.map(async (s) =>
-    [s, await freshLines(env, s, b._win).catch((err) => { console.error("Lock lines:", s, String(err)); return String(err.message) === "odds_budget" ? "budget" : null; })])));
+  const lists = Object.fromEntries(await Promise.all(sports.map(async (s) =>
+    [s, await listEvents(s).catch((err) => { console.error("Lock games:", s, String(err)); return null; })])));
   const games = {};
   await Promise.all(todo.map(async (x) => {
-    const l = x.l, events = lines[l.sport];
-    if (!Array.isArray(events)) { x.r.why = events === "budget" ? "Odds credits are almost out for the month" : "Couldn't reach Hard Rock"; return; }
+    const l = x.l, events = lists[l.sport];
+    if (!events) { x.r.why = "Couldn't reach Hard Rock"; return; }
     let ev = GAME_BETS.includes(l.bet_type) ? findEvent(events, l, null) : null;
     if (!ev && l.game_id) ev = findEvent(events, l, await (games[l.game_id] ??= espnGame(l.sport, l.game_id).catch(() => null)));
     if (!ev) { x.r.why = l.game_id || GAME_BETS.includes(l.bet_type) ? "Hard Rock doesn't list this game" : "No game saved with this leg to look it up"; return; }
@@ -659,31 +581,57 @@ export async function priceAtLock(env, b) {
     x.ev = ev;
   }));
 
-  // The sport's lines first; what they don't have (an alternate line, a half,
-  // a player) from the game's own markets, one call per game.
-  const extra = new Map();
+  // One read per game, this minute's: its lines and the player bets its legs need.
+  const asks = new Map();
   for (const x of todo) {
-    if (!x.ev || tryPrice(x, x.ev.markets)) continue;
-    const more = LOCK_MARKETS[x.l.bet_type].filter((k) => !x.ev.markets.some((m) => m.key === k));
-    if (!more.length) continue;
-    const e = extra.get(x.ev.id) || { sport: x.l.sport, keys: new Set() };
-    more.forEach((k) => e.keys.add(k));
-    extra.set(x.ev.id, e);
-    x.more = true;
+    if (!x.ev) continue;
+    const a = asks.get(x.ev.id) || asks.set(x.ev.id, { sport: x.l.sport, bets: new Set() }).get(x.ev.id);
+    a.bets.add(x.l.bet_type);
   }
   const fetched = {};
-  await Promise.all([...extra].map(async ([id, e]) => {
-    fetched[id] = await eventMarkets(env, e.sport, id, [...e.keys]).catch((err) => { console.error("Lock props:", String(err)); return null; });
+  await Promise.all([...asks].map(async ([id, a]) => {
+    fetched[id] = await eventMarkets(env, a.sport, id, [...a.bets]).catch((err) => { console.error("Lock lines:", String(err)); return null; });
   }));
   for (const x of todo) {
-    if (!x.ev || x.r.how !== "kept") continue;
-    if (x.more && fetched[x.ev.id]) tryPrice(x, fetched[x.ev.id]);
-    if (x.r.how !== "kept") continue;
-    if (x.more && !fetched[x.ev.id]) x.r.why = "Couldn't reach Hard Rock";
-    else if (x.now) Object.assign(x.r, { how: "moved", why: `Hard Rock has ${x.now} now` });
+    if (!x.ev) continue;
+    if (!fetched[x.ev.id]) { x.r.why = "Couldn't reach Hard Rock"; continue; }
+    if (tryPrice(x, fetched[x.ev.id])) continue;
+    if (x.now) Object.assign(x.r, { how: "moved", why: `Hard Rock has ${x.now} now` });
     else x.r.why = GAME_BETS.includes(x.l.bet_type) ? "Hard Rock doesn't offer this line" : "Hard Rock doesn't offer this player bet";
   }
   return rows.map((x) => x.r);
+}
+
+/** The final odds check: every leg repriced at Hard Rock's odds of this
+ * minute, the report saved for the commissioners, the changed prices saved
+ * to the legs. Returns the line for the log ("" if it couldn't run). */
+async function lockPrices(env, b) {
+  const report = await priceAtLock(env, b).catch((err) => { console.error("Lock odds:", err); return null; });
+  if (!report) return "";
+  await env.COOLDOWN_KV.put(pricedKey(b._wk), JSON.stringify({ at: Date.now(), legs: report }), { expirationTtl: 14 * 24 * 3600 });
+  if (await savePrices(env, b, report)) await syncLegs(env, b._wk).catch((err) => console.error("Lock sync failed:", err && err.stack || err));
+  const n = (h) => report.filter((r) => h.includes(r.how)).length;
+  return ` · Hard Rock odds on ${n(["updated", "same"])} of ${report.length}, ${n(["updated"])} changed`;
+}
+
+/** Thursday 5 PM: the week has just locked on its own, so the first cron run
+ * after it does the same odds check a commissioner's Lock does. Not when a
+ * commissioner already locked the week (the bet is placed at those odds) or
+ * reopened it. Tried on up to three runs if Hard Rock doesn't answer. */
+export async function autoLock(env, now = new Date()) {
+  const win = legWindow(now), since = now.getTime() - win.locksAt;
+  if (since < 0 || since > 6 * 3600 * 1000) return;
+  const key = `legs:autolock:${win.tue}`;
+  const tries = Number(await env.COOLDOWN_KV.get(key)) || 0;
+  if (tries >= 3) return;
+  await env.COOLDOWN_KV.put(key, String(tries + 1), { expirationTtl: 7 * 24 * 3600 });
+  const b = await board(env, null);
+  const done = () => env.COOLDOWN_KV.put(key, "3", { expirationTtl: 7 * 24 * 3600 });
+  if (b.reopened || (await env.COOLDOWN_KV.get(lockKey(b._wk))) || !b.legs.some((l) => l.bet_type !== "No Bet")) { await done(); return; }
+  const note = await lockPrices(env, b);
+  if (!note) return;
+  await done();
+  await logAction(env, "Site", "parlay", `Legs locked for week ${b._wk.week} at 5 PM Thursday${note}`);
 }
 
 /** The new prices into the board's copy (leg_entries), so the sheet sync
@@ -709,24 +657,23 @@ async function savePrices(env, b, report) {
 }
 
 /** What the Commissioner page shows about the week: who has a leg in, whether
- * the board is open or locked, and the Odds API credits left. */
+ * the board is open or locked. */
 export async function legsSummary(env) {
   const b = await board(env, null);
   const locked = !!(await env.COOLDOWN_KV.get(lockKey(b._wk)));
-  const left = await env.COOLDOWN_KV.get(ODDS_LEFT_KEY);
   const inNow = new Set(b.legs.map((l) => l.player));
   return {
     year: b._wk.year, week: b._wk.week, windowOpen: b._win.open || b.reopened, locked: b.locked, reopened: b.reopened,
     locksAt: b.locksAt, opensAt: b.opensAt, players: b.players,
     legsIn: b.players.filter((p) => inNow.has(p)), missing: b.players.filter((p) => !inNow.has(p)),
-    oddsLeft: left == null ? null : Number(left),
-    priced: locked ? await env.COOLDOWN_KV.get(pricedKey(b._wk), "json") : null,
+    priced: locked || !(b._win.open || b.reopened) ? await env.COOLDOWN_KV.get(pricedKey(b._wk), "json") : null,
   };
 }
 
 export const LEG_ROUTES = {
   "/legs": { GET: getLegs, POST: saveLeg },
   "/legs/games": { GET: getGames },
+  "/legs/game": { GET: getGame },
   "/legs/props": { GET: getProps },
   "/legs/lock": { POST: saveLock },
 };

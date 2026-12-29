@@ -37,7 +37,7 @@
  *   bets   side bets (audit XI #20, bets.js): offered to you, taken or passed,
  *          settled (notifyManager, also kept in your Recent list)
  *   legIn  your parlay leg isn't in yet (site audit IV #10): Wednesday from
- *          7 PM ET and Thursday from 11 AM ET while Parlay Legs is open,
+ *          7 PM ET and Thursday from 3 PM ET while Parlay Legs is open,
  *          only to a manager with no leg, saying how many are in
  *          (checkLegReminders, from the same cron run)
  * Each event is sent once: its key goes in push_sent the first time it is
@@ -550,14 +550,14 @@ function mondayEvening(now = new Date()) {
 }
 
 /** Which reminder `now` is in the window of: "wed" from 7 PM Eastern
- * Wednesday, "thu" from 11 AM Eastern Thursday (the legs lock at 1 PM), else
+ * Wednesday, "thu" from 3 PM Eastern Thursday (the legs lock at 5 PM), else
  * null. The cron fires on the hour, so the first run in the window sends it
  * and the key keeps the rest quiet. */
 export function legReminderSlot(now = new Date()) {
   const p = Object.fromEntries(ET_PARTS.formatToParts(now).map((x) => [x.type, x.value]));
   const hour = Number(p.hour);
   if (p.weekday === "Wed" && hour >= 19) return "wed";
-  if (p.weekday === "Thu" && hour >= 11 && hour < 13) return "thu";
+  if (p.weekday === "Thu" && hour >= 15 && hour < 17) return "thu";
   return null;
 }
 
@@ -570,7 +570,7 @@ export async function checkLegReminders(env, now = new Date()) {
   if (!sum.windowOpen || sum.locked || !sum.missing.length) return;
   const left = Math.max(0, sum.locksAt - now.getTime());
   const hours = Math.round(left / 3600000);
-  const locks = slot === "wed" ? "Legs lock tomorrow at 1:00 PM ET." : hours <= 1 ? "Legs lock at 1:00 PM ET, in about an hour." : `Legs lock at 1:00 PM ET, in about ${hours} hours.`;
+  const locks = slot === "wed" ? "Legs lock tomorrow at 5:00 PM ET." : hours <= 1 ? "Legs lock at 5:00 PM ET, in about an hour." : `Legs lock at 5:00 PM ET, in about ${hours} hours.`;
   const events = sum.missing.map((name) => ({
     key: `legin:${sum.year}:${sum.week}:${slot}:${name}`,
     to: name,

@@ -54,8 +54,10 @@ compatibility_date = "2024-09-23"
 #      (redundant with A/B/C/D where they overlap). Wednesday and Thursday
 #      were added for the "your leg isn't in yet" reminders (src/push.js
 #      checkLegReminders, audit IV #10), which send from the first run after
-#      7 PM ET Wednesday and 11 AM ET Thursday: that is the 23:00 UTC run
-#      on Wednesday in EDT and the 00:00 UTC run on Thursday in EST.
+#      7 PM ET Wednesday and 3 PM ET Thursday: that is the 23:00 UTC run
+#      on Wednesday in EDT and the 00:00 UTC run on Thursday in EST. The
+#      Thursday 5 PM ET lock's odds check (legs.js autoLock) rides the first
+#      run after it too (D's or E's).
 #
 # Tuesday after A's early-morning runs is the one blackout left: nothing runs
 # Tue 5am UTC (Tue 1am ET) through Wed 12am UTC.
