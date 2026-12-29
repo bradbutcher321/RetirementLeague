@@ -127,13 +127,15 @@ theme.css instead.
   was retired: every label, score and weekly median matched). Earnings come
   from `database/money.json`. Runs every few hours, after each nightly D1
   refresh, and on-demand (`.github/workflows/refresh_league_data.yml`).
-- **Money** — ESPN has no record of buy-ins or prize payouts, so they are
-  kept by hand in `database/money.json` (read through `money_lib.py`): each
-  season's buy-ins and payouts per manager, plus the named prizes Rule
-  Changes shows. After a season's prizes are paid, add that season's
-  `earnings`. A new season with no entry yet is given last season's buy-in
-  for every manager with a team. Parlay buy-ins aren't stored: they are $20
-  for each weekly Sacko, counted from D1.
+- **Money** — ESPN has no record of buy-ins or prize payouts, so they live
+  in `database/money.json` (read through `money_lib.py`): past seasons as
+  they were paid, plus the named prizes. A finished season with no earnings
+  written there is worked out (`money_lib.computed_earnings`): 1st/2nd/3rd
+  from the final standings, the top single week, and the most points all
+  season, consolation games included. Earnings written in the file always
+  win, for a season the league settled differently. A new season with no
+  entry is given last season's buy-in for every manager with a team. Parlay
+  buy-ins aren't stored: they are $20 for each weekly Sacko, counted from D1.
 - **Final standings**: the Franchise and League scripts override ESPN's own
   `final_standing` with the league's actual rule
   (`database/history_lib.compute_final_standings`, one shared function so

@@ -700,7 +700,9 @@ def main():
     managers_by_year = {}
     for (year, _team_id), name in team_id_to_player_by_year.items():
         managers_by_year.setdefault(year, []).append(name)
-    money_block = money_lib.career_money(weekly_sacko_counts, managers_by_year)
+    money_block = money_lib.career_money(
+        weekly_sacko_counts, managers_by_year,
+        money_lib.computed_earnings(teams, matchups, team_id_to_player_by_year))
 
     slot_counts_by_year = roster_slot_counts_by_year(league_settings)
     team_week_efficiency = compute_team_week_efficiency(roster_entries, matchups, slot_counts_by_year)

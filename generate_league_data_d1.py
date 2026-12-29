@@ -184,7 +184,9 @@ def main():
     managers_by_year = {}
     for (year, _team_id), player in team_id_to_player_by_year.items():
         managers_by_year.setdefault(year, []).append(player)
-    money = money_lib.career_money(compute_weekly_sackos(matchups, team_id_to_player_by_year), managers_by_year)
+    money = money_lib.career_money(
+        compute_weekly_sackos(matchups, team_id_to_player_by_year), managers_by_year,
+        money_lib.computed_earnings(teams, matchups, team_id_to_player_by_year))
 
     payload = {
         "generated_at": None,
