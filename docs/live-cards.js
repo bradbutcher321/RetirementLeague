@@ -5,7 +5,7 @@
   (function () {
     const sec = document.getElementById('notice-section');
     if (!sec) return;
-    const card = (title, chip, text) => `<div class="glass notice-card"><div class="panel-title"><span>${esc(title)}</span>${chip ? `<span class="notice-chip">${esc(chip)}</span>` : ''}</div>
+    const card = (title, chip, text) => `<div class="glass notice-card${title === 'Draft' ? ' is-draft' : ''}"><div class="panel-title"><span>${esc(title)}</span>${chip ? `<span class="notice-chip">${esc(chip)}</span>` : ''}</div>
       <div class="panel-body"><div class="item notice-box">${esc(text)}</div></div></div>`;
     function draft(at) {
       const target = new Date(at + ':00');

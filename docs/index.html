@@ -26,7 +26,7 @@
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/inter.woff2">
 <link rel="stylesheet" href="theme.css?v=82be79d6">
 <link rel="stylesheet" href="nav.css?v=4d5304b0">
-<link rel="stylesheet" href="live.css?v=eea705b1">
+<link rel="stylesheet" href="live.css?v=711d3f27">
 </head>
 <body>
   <div id="site-nav"></div>
@@ -78,6 +78,11 @@
          is neither. -->
     <section id="notice-section" hidden></section>
 
+    <!-- Once the season is over (live.js renderSeasonFinal): the champion,
+         who was paid what, your finish and the final standings. The week's
+         own sections below are hidden then (live.css body.season-final). -->
+    <section id="final-section" hidden></section>
+
     <!-- This is me (site audit II #36): the visitor's own matchup leads the
          matchups list below, ringed, or sits here with the You sheet's
          "top of the dashboard" setting on. Until they've picked a team, a
@@ -85,7 +90,7 @@
          in the bar still opens the same sheet). -->
     <section id="me-section" hidden><div class="matchups" id="my-matchup"></div></section>
 
-    <section>
+    <section id="week-section">
       <div id="median-container">
         <span class="sr-only">Loading median splits…</span>
         <div class="sk" aria-hidden="true">
@@ -109,7 +114,7 @@
       </div>
     </section>
 
-    <section>
+    <section id="matchups-section">
       <h2><span class="h-state" id="matchups-state"></span><span id="matchups-h">This week's matchups</span></h2>
       <div class="matchups" id="matchups-container">
         <span class="sr-only">Loading matchups…</span>
@@ -194,9 +199,9 @@
 <script src="record-watch.js?v=4b579c0c"></script>
 <script src="rivals.js?v=1dee086e"></script>
 <script src="lineup-check.js?v=5de09f2a"></script>
-<script src="live.js?v=ef8ebe55"></script>
+<script src="live.js?v=fc6e0178"></script>
 <script src="bets.js?v=aee58a49"></script>
-<script src="live-cards.js?v=6eb33df4"></script>
+<script src="live-cards.js?v=921c8040"></script>
 
 <script src="track.js?v=0cbf34b9" defer></script>
 </body>

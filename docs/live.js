@@ -2540,7 +2540,7 @@
   // the page instead of popping in one poll later. Without it, they're left out.
   // Also every past season's team names, lengths and rules, for the week
   // picker's past seasons (see "Past seasons" below).
-  let leagueGames = null, leagueYear = null, leagueSeasons = [], leagueSettings = {}, medianEraYear = 2025;
+  let leagueGames = null, leagueYear = null, leagueSeasons = [], leagueSettings = {}, medianEraYear = 2025, seasonFinal = null;
   const leagueReady = rlData('league')
     .then(d => {
       leagueGames = d.games.map(g => ({ year: g[0], week: g[1], type: g[2], p1: g[3], p2: g[4], s1: g[5], s2: g[6], winner: g[7], median: g[9] }));
@@ -2548,6 +2548,7 @@
       leagueSeasons = d.seasons || [];
       leagueSettings = d.settings || {};
       if (d.median_era_start_year) medianEraYear = d.median_era_start_year;
+      seasonFinal = d.season_final || null;
     })
     .catch(() => {})
     // Player records (Record Watch): static like league.json, so the first
@@ -5111,6 +5112,11 @@
     if (!live || !leagueGames) { chip.hidden = true; return; }
     const at = onScreen();
     chip.hidden = false;
+    if (finalOn()) {
+      document.getElementById('wk-chip-t').textContent = 'Final';
+      chip.setAttribute('aria-label', `${seasonFinal.year} season, final: pick a week`);
+      return;
+    }
     document.getElementById('wk-chip-t').textContent = `${at.year !== leagueYear ? at.year + ' · ' : ''}Week ${at.week}`;
     chip.setAttribute('aria-label', `Week ${at.week}${at.year !== leagueYear ? ', ' + at.year : ''}: pick a week`);
   }
@@ -5203,7 +5209,7 @@
   }
 
   document.addEventListener('click', e => {
-    if (e.target.closest('[data-wk-live]')) showView(leagueYear, liveWeekNow());
+    if (e.target.closest('[data-wk-live]')) { finalPeek = false; showView(leagueYear, liveWeekNow()); }
   });
 
   // ---------- The week picker panel ----------
@@ -5364,7 +5370,13 @@
     const yr = e.target.closest('[data-wp-year]');
     if (yr) { wpYear = Number(yr.dataset.wpYear); wpRender(); return; }
     const wk = e.target.closest('[data-wp-week]');
-    if (wk) { const y = wpYear || onScreen().year; wpHide(); showView(y, Number(wk.dataset.wpWeek)); return; }
+    if (wk) {
+      const y = wpYear || onScreen().year, w = Number(wk.dataset.wpWeek);
+      // Once the season is over its last week is no longer the page's
+      // default (the season-final view is), so picking it shows it.
+      finalPeek = finalReady() && y === leagueYear && w >= liveWeekNow();
+      wpHide(); showView(y, w); return;
+    }
     if (document.getElementById('wp-pop') && !e.target.closest('#wp-pop') && !e.target.closest('[data-wp-open]')) wpHide();
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape') wpHide(); });
@@ -5515,6 +5527,55 @@
     };
   }
 
+  // ---------- Season final (2026-12-29) ----------
+  // Once the season's last week is decided (league.json's season_final, built
+  // by generate_league_data_d1.py), the page stops being about that week: the
+  // champion, who was paid what, the Sacko, your finish and the final
+  // standings take its place, and the week's sections are hidden (live.css
+  // body.season-final). Any week is still a tap away in the week picker;
+  // picking the last one shows it (finalPeek) with a way back.
+  let finalPeek = false;
+  const finalReady = () => Boolean(seasonFinal && seasonFinal.champion && seasonFinal.year === leagueYear
+    && (!liveData || !liveData.year || liveData.year === seasonFinal.year));
+  const finalOn = () => finalReady() && view === null && !finalPeek;
+  const sfMoney = n => (typeof n === 'number' ? '$' + n.toLocaleString('en-US') : '');
+  function renderSeasonFinal() {
+    const on = finalOn(), sec = document.getElementById('final-section');
+    document.body.classList.toggle('season-final', on);
+    document.getElementById('week-header').textContent = on ? `${seasonFinal.year} Season` : 'Live';
+    sec.hidden = !on;
+    if (!on) { sec.innerHTML = ''; return; }
+    document.querySelector('header h1').dataset.fold = `${seasonFinal.year} Season`;
+    renderWeekStep();
+    const f = seasonFinal, c = f.champion, year = f.year;
+    const row = (p, cls) => `<div class="item sf-row${cls || ''}"><div class="sf-main"><div class="sf-k">${esc(p.label)}</div><div class="sf-who">${esc(p.player)}${p.sub ? ` <span>${esc(p.sub)}</span>` : ''}</div></div>${typeof p.amount === 'number' ? `<div class="sf-pay">${sfMoney(p.amount)}</div>` : ''}</div>`;
+    const rows = f.prizes.map(p => row(p)).join('') + (f.sacko ? row({ label: 'Sacko', player: f.sacko.player, sub: f.sacko.sub }, ' is-loss') : '');
+    const card = `<div class="glass sf-card">
+        <div class="sf-champ">
+          <div class="sf-k">${year} champion</div>
+          <div class="sf-top"><div class="sf-name" style="--n:${Math.max(4, c.player.length)}">${esc(c.player)}</div>${typeof c.amount === 'number' ? `<div class="sf-amt">${sfMoney(c.amount)}</div>` : ''}</div>
+          ${c.team ? `<div class="sf-team">${esc(c.team)}</div>` : ''}
+          ${c.sub ? `<div class="sf-sub">${esc(c.sub)}</div>` : ''}
+        </div>
+        <div class="sf-rows">${rows}</div>
+      </div>`;
+    const season = leagueSeasons.filter(s => s.year === year && s.final_rank).sort((a, b) => a.final_rank - b.final_rank);
+    const pts = n => Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const mine = season.find(s => isMe(s.player));
+    const mineHtml = mine ? `<div class="glass sf-mine">
+        <div class="sf-mine-top"><div class="sf-main"><div class="sf-k">Your season</div><div class="sf-who">${esc(mine.player)}${mine.team ? ` <span>${esc(mine.team.trim())}</span>` : ''}</div></div>
+          <div class="sf-rank"><b>${ordinal(mine.final_rank)}</b>${mine.reg_w}-${mine.reg_l} · ${pts(mine.tot_pf)} pts</div></div>
+        <a class="item sf-go" href="${esc(pageLink('wrapped.html', { m: mine.player, year }))}">Your ${year} Season Wrapped <span aria-hidden="true">›</span></a>
+      </div>` : '';
+    // The draft card (live-cards.js) takes over once a date is set: live.css hides this one then.
+    const nextHtml = `<div class="glass sf-next" id="sf-next"><div class="sf-main"><div class="sf-k">Next up</div><div class="sf-who">${year + 1} draft</div></div><div class="sf-note">Date not set yet</div></div>`;
+    const last = season.length;
+    const standHtml = season.length ? `<h2><a class="sf-link" href="standings.html">Full standings ›</a>Final standings</h2>
+      <div class="glass sf-stand"><div class="sf-cols" style="--rows:${Math.ceil(last / 2)}">${season.map(s =>
+        `<div class="item sf-st${s.final_rank === 1 ? ' is-lead' : s.final_rank === last && f.sacko ? ' is-loss' : ''}"><b>${s.final_rank}</b><span class="sf-st-n">${esc(s.player)}</span><span class="sf-st-r">${s.reg_w}-${s.reg_l}</span><span class="sf-st-p">${pts(s.tot_pf)}</span></div>`).join('')}</div></div>` : '';
+    sec.innerHTML = card + `<div class="sf-pair">${mineHtml}${nextHtml}</div>` + standHtml;
+  }
+
   let dashboardShown = false, riseStartedAt = 0;
   function loadDashboard() {
     return Promise.all([fetch(WORKER_URL, { cache: 'no-store' }).then(res => res.json()), leagueReady])
@@ -5603,7 +5664,13 @@
           const live = (liveData && liveData.week) || data.liveWeek;
           document.getElementById('updated-label').innerHTML = '<b>Final</b> ·';
           updatedEl.parentElement.classList.remove('live');
-          updatedEl.innerHTML = `<button type="button" class="wk-live" data-wk-live>Week ${live} is live ›</button>`;
+          updatedEl.innerHTML = `<button type="button" class="wk-live" data-wk-live>${finalReady() ? seasonFinal.year + ' final' : 'Week ' + live + ' is live'} ›</button>`;
+        } else if (finalReady() && finalPeek) {
+          // The season is over and its last week was picked from the week
+          // picker: the same way back as from any other finished week.
+          document.getElementById('updated-label').innerHTML = '<b>Final</b> ·';
+          updatedEl.parentElement.classList.remove('live');
+          updatedEl.innerHTML = `<button type="button" class="wk-live" data-wk-live>${seasonFinal.year} final ›</button>`;
         } else {
           // The status line says what state the week is in (audit V #5, #9):
           // Final once every starter is done, a red dot while games are on.
@@ -5695,6 +5762,7 @@
         renderSuperlatives();
         document.getElementById('season-section').hidden = false;
         plRefresh();
+        renderSeasonFinal();
         holdScroll();
 
         // First load: the skeleton has just been swapped out, so bring the

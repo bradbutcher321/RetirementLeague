@@ -188,6 +188,18 @@ def main():
         compute_weekly_sackos(matchups, team_id_to_player_by_year), managers_by_year,
         money_lib.computed_earnings(teams, matchups, team_id_to_player_by_year))
 
+    # The season that just ended, for the home page's season-final view:
+    # only once this season's last week is decided.
+    current_year = max(t["year"] for t in teams)
+    prizes = money_lib.season_prizes(teams, matchups, team_id_to_player_by_year).get(current_year)
+    season_final = None
+    if prizes:
+        named = [dict(t, player=team_id_to_player_by_year.get((t["year"], t["team_id"]))) for t in teams]
+        sacko_row = next((s for s in season_sackos if s["year"] == current_year), None)
+        sacko = sacko_row and (team_id_to_player_by_year.get((current_year, sacko_row["team_id"])),
+                               team_id_to_player_by_year.get((current_year, sacko_row["opponent_team_id"])))
+        season_final = money_lib.season_final(current_year, named, games, prizes, sacko)
+
     payload = {
         "generated_at": None,
         "games": compact_games(games),
@@ -206,6 +218,8 @@ def main():
         # wins from the same year this script does.
         "median_era_start_year": MEDIAN_ERA_START_YEAR,
     }
+    if season_final:
+        payload["season_final"] = season_final
     payload["generated_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     # Only when the data changed (json_out.py, audit X #31): the old check
     # here compared int draft-order keys with the file's string ones, so it
