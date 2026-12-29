@@ -143,16 +143,14 @@
   .pbet.taken{ border-color: var(--loss-line); background: var(--loss-tint); }
   .pbet.taken b{ color: var(--text-dim); }
   .pbet:disabled{ opacity: 0.35; cursor: default; }
-  .pp-ou{ display: grid; grid-template-columns: minmax(0, 1fr) 128px 60px 60px; gap: 6px; align-items: center; margin-top: 6px; }
-  .pp-ou .st{ font-weight: 600; font-size: var(--fs-small); line-height: 1.25; min-width: 0; overflow-wrap: anywhere; }
+  /* The bet's name sits on its own line above its controls, so it never
+     has to squeeze beside them, whatever the card's width. */
+  .pp-st{ font-weight: 600; font-size: var(--fs-small); line-height: 1.25; margin: 12px 0 5px; }
+  .pp-ou{ display: grid; grid-template-columns: minmax(128px, 1.4fr) minmax(0, 1fr) minmax(0, 1fr); gap: 6px; align-items: center; }
   .pp-step{ display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; height: 48px; border-radius: 10px; border: 1px solid var(--ctl-line); background: var(--ctl-bg); }
   .pp-step button{ height: 46px; border: 0; background: none; color: var(--text); font: 400 1.3rem var(--body); cursor: pointer; padding: 0; }
   .pp-step button:disabled{ opacity: 0.25; cursor: default; }
   .pp-step b{ text-align: center; font-family: var(--scoreboard); font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-  @media (min-width: 900px){
-    .pp-ou{ grid-template-columns: minmax(0, 1fr) 150px 96px 96px; }
-  }
-
   /* ---------- One line per game (audit VIII #11) ----------
      A game is a single row (teams, kickoff, the line) until you open it;
      open, it's the full board above. The open card's head closes it. */
@@ -875,7 +873,7 @@
         return `<button type="button" class="pbet${st.bet === bet ? ' on' : ''}${stop ? ' taken' : ''}" data-yn="${esc(bet)}"><span>${esc(YES_LABEL[bet] || bet)}</span><b>${fmtOdds(v)}</b>${who(stop)}</button>`;
       }).join('')}</div>`;
     }
-    if (p.s.length) h += `<div class="pp-ou pp-lab" style="margin-bottom:0"><span>Over / under</span><span style="text-align:center">Line</span><span></span><span></span></div>`;
+    if (p.s.length) h += '<div class="pp-lab" style="margin-bottom:-4px">Over / under</div>';
     for (const s of p.s) {
       const bet = s[0], i = stepAt(s), r = s[1][i], name = PROP_LABEL[bet] || bet;
       const side = (label, v) => {
@@ -883,7 +881,7 @@
         const stop = blocker(legFor(g, bet, label, p.n));
         return `<button type="button" class="pbet${st.bet === bet && st.side === label ? ' on' : ''}${stop ? ' taken' : ''}" data-ou="${esc(bet)}|${label}" aria-label="${esc(name)} ${label} ${r[0]}, ${fmtOdds(v)}"><span>${label}</span><b>${fmtOdds(v)}</b>${who(stop)}</button>`;
       };
-      h += `<div class="pp-ou"><span class="st">${esc(name)}</span>
+      h += `<div class="pp-st">${esc(name)}</div><div class="pp-ou">
         <span class="pp-step"><button type="button" data-step="${esc(bet)}|-1" aria-label="${esc(name)}: lower line"${i > 0 ? '' : ' disabled'}>−</button><b>${r[0]}</b><button type="button" data-step="${esc(bet)}|1" aria-label="${esc(name)}: higher line"${i < s[1].length - 1 ? '' : ' disabled'}>+</button></span>
         ${side('Over', r[1])}${side('Under', r[2])}</div>`;
     }
