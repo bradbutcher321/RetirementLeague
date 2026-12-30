@@ -1201,7 +1201,7 @@
   }
   async function loreSave(eggs, pin, msg, after) {
     await act('lore', async () => {
-      await call('lore_set', { eggs, pin });
+      await call('lore_set', { eggs, pinned: pin });
       screenData.lore = { eggs, pin };
       if (after) after();
       toast(msg);

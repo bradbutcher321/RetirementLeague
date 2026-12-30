@@ -11,7 +11,7 @@
  *   push_later  [{ id, at, title, body, to, url, by }] (#23), sent by the cron
  *
  * POST /admin actions (admin.js passes anything it doesn't know here):
- *   lore_get / lore_set { eggs, pin }
+ *   lore_get / lore_set { eggs, pinned }
  *   poll_create { q, options, closes } / poll_close / poll_get
  *   push_later { title, body, to, url, at } / push_scheduled / push_cancel { id }
  * Public:
@@ -35,7 +35,10 @@ async function loreGet(env) {
 async function loreSet(env, body, who) {
   const eggs = Array.isArray(body.eggs) ? body.eggs.slice(0, 60).map((e) => ({ t: text(e && e.t, 400), on: !(e && e.on === false) })).filter((e) => e.t) : null;
   if (!eggs) return fail(400, "bad_eggs");
-  const pin = body.pin && text(body.pin.t, 400) ? { t: text(body.pin.t, 400), until: /^\d{4}-\d\d-\d\d$/.test(body.pin.until || "") ? body.pin.until : null } : null;
+  // The website sends the pinned line as `pinned`: under the PIN, body.pin is
+  // the PIN itself. The app, always signed in, sends it as `pin`.
+  const p = body.pinned !== undefined ? body.pinned : typeof body.pin === "object" ? body.pin : null;
+  const pin = p && text(p.t, 400) ? { t: text(p.t, 400), until: /^\d{4}-\d\d-\d\d$/.test(p.until || "") ? p.until : null } : null;
   await setSetting(env, "lore", { eggs, pin, by: who || "PIN", at: Date.now() });
   await logAction(env, who, "lore", pin ? `Pinned a League Lore line: ${pin.t.replace(/<[^>]+>/g, "").slice(0, 60)}` : `Saved League Lore's easter eggs (${eggs.filter((e) => e.on).length} on)`);
   return { status: 200, body: { ok: true } };
