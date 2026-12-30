@@ -46,6 +46,7 @@
  * POST /santa/photo          { img: base64 JPEG } or { clear: true }
  * POST /santa/vote           { cat, pick }  a Shirty vote (pick = whose shirt, by giftee; null clears)
  * GET  /santa/hof            every year's loop, haul and Shirty winners (public)
+ * GET  /santa/unwrap.ics     Unwrap night as a calendar file
  * POST /santa/admin          commissioners: { action: "dates" | "ship" | "draw" | "start" | "unmask" | "remind" | "shirty", ... }
  *
  * Tables are in schema.sql (analytics D1): santa_cards, santa_people,
@@ -730,6 +731,18 @@ async function rsvpPost(request, env) {
   await setVote(env, p.me.manager, "rsvp", pick);
   return { status: 200, body: { ok: true, mine: pick } };
 }
+/** Unwrap night as a calendar file, for the app's Add to Calendar (the website builds its own). Only what GET /santa already tells everyone. */
+async function unwrapIcs(request, env) {
+  const set = await settings(env);
+  if (!set.eventAt) return fail(404, "no_date");
+  const z = (t) => new Date(t).toISOString().replace(/[-:]/g, "").replace(/\.\d+/, "");
+  const text = (t) => String(t).replace(/[\\,;]/g, (m) => "\\" + m).replace(/\r?\n/g, "\\n");
+  const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Retirement League//Secret Santa//EN", "BEGIN:VEVENT", `UID:secret-santa-unwrap-${YEAR}@retirementleague`,
+    `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(set.eventAt)}`, `DTEND:${z(set.eventAt + 3 * 3600 * 1000)}`, "SUMMARY:Secret Santa: Unwrap night",
+    set.place ? `LOCATION:${text(set.place)}` : "", `DESCRIPTION:${text(set.notes || "Bring the wrapped shirt.")}`,
+    "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Unwrap night in two hours", "TRIGGER:-PT2H", "END:VALARM", "END:VEVENT", "END:VCALENDAR", ""].filter((l, i, a) => l || i === a.length - 1).join("\r\n");
+  return { status: 200, binary: ics, type: "text/calendar; charset=utf-8" };
+}
 /** Santa says: a line on the wall, signed "A Santa" until the unmask. */
 async function wallPost(request, env) {
   const p = await participant(request, env);
@@ -1070,6 +1083,7 @@ export const SANTA_ROUTES = {
   "/santa/prop": { POST: prop },
   "/santa/rsvp": { POST: rsvpPost },
   "/santa/wall": { POST: wallPost },
+  "/santa/unwrap.ics": { GET: unwrapIcs },
   "/santa/host": { GET: hostGet },
   "/santa/had": { POST: hadPost },
   "/santa/rate": { POST: ratePost },
