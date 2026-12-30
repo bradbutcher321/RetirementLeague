@@ -107,3 +107,61 @@ function fmtMoney(n) {
 function fmtPct(n) {
   return n === null || n === undefined ? '—' : Number(n).toFixed(1) + '%';
 }
+
+// ---------- The logo or face behind a leg ----------
+// Found from the words of the bet: a team bet has the team's logo, a total
+// both teams', an NFL player bet the player's face. ESPN's team lists and
+// photos, and the site's own player list. A leg it can't place has none.
+const LegArt = (() => {
+  const PATH = { NFL: 'football/nfl', NCAAF: 'football/college-football', NBA: 'basketball/nba', NCAAM: 'basketball/mens-college-basketball', NHL: 'hockey/nhl', MLB: 'baseball/mlb' };
+  const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/^#\d+\s*/, '').replace(/[^a-z0-9]/g, '');
+  // How the league writes a few teams.
+  const ALSO = { buccs: 'buccaneers', bucs: 'buccaneers', niners: '49ers', preds: 'predators', pitt: 'pittsburgh', wv: 'westvirginia', pats: 'patriots', jags: 'jaguars', commies: 'commanders', cavs: 'cavaliers', mavs: 'mavericks', wolves: 'timberwolves', sixers: '76ers', miss: 'olemiss' };
+  const teams = {}, seen = new Map();
+  let faces = null;
+  const read = url => fetch(url).then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); });
+  function teamsOf(sport) {
+    return teams[sport] = teams[sport] || read(`https://site.web.api.espn.com/apis/site/v2/sports/${PATH[sport]}/teams?limit=1000`).then(d => {
+      const m = new Map(), list = d.sports[0].leagues[0].teams.map(x => x.team);
+      // Full names first; a nickname only counts where the league has one of each (the pros).
+      for (const key of ['displayName', 'shortDisplayName', 'location', 'nickname', 'abbreviation', ...(/^NCAA/.test(sport) ? [] : ['name'])]) for (const t of list) {
+        const n = fold(t[key]), logo = (t.logos || []).find(l => (l.rel || []).includes('dark')) || (t.logos || [])[0];
+        if (n && logo && !m.has(n)) m.set(n, logo.href);
+      }
+      return m;
+    }).catch(err => { delete teams[sport]; throw err; });
+  }
+  const faceList = () => faces = faces || read('data/players-index.json').then(d => new Map(d.players.map(p => [fold(p[1]), p[0]]))).catch(err => { faces = null; throw err; });
+  function subject(p) {
+    const type = betTypeOf(p), text = String(p.pick || ''), rest = text.slice(text.indexOf(':') + 1).trim().replace(/^(Over|Under)\s+[\d.]+\s*/i, ''), [a, b] = rest.split(/ vs\.? /);
+    const bare = (s = '') => s.replace(/\s+([+-]?\d+(\.\d+)?|PK)$/i, '').trim();
+    if (TOTAL_BET_TYPES.has(type)) return { teams: [bare(a), bare(b)].filter(Boolean) };
+    return b || type === 'Coin Toss' ? { teams: [bare(a)] } : { teams: [], player: bare(a).replace(/^\dx\s+/, '') };
+  }
+  async function find(p) {
+    const s = subject(p);
+    if (s.player) {
+      const id = p.sport === 'NFL' ? (await faceList()).get(fold(s.player)) : null;
+      return id ? { face: `https://a.espncdn.com/combiner/i?img=/i/headshots/nfl/players/full/${id}.png&w=96&h=70` } : null;
+    }
+    if (!PATH[p.sport]) return null;
+    const m = await teamsOf(p.sport), logos = s.teams.map(t => m.get(ALSO[fold(t)]) || m.get(fold(t))).filter(Boolean);
+    return logos.length ? { logos } : null;
+  }
+  const key = p => `${p.sport}|${p.pick}`;
+  return {
+    /** The picture for a leg ({ sport, pick }), or '' until load() has found one. */
+    html(p) {
+      const a = seen.get(key(p));
+      if (!a) return '';
+      const img = src => `<img src="${esc(src)}" alt="" onerror="this.remove()">`;
+      return a.face ? `<span class="leg-art face" aria-hidden="true">${img(a.face)}</span>` : `<span class="leg-art${a.logos.length > 1 ? ' two' : ''}" aria-hidden="true">${a.logos.map(img).join('')}</span>`;
+    },
+    /** Looks up any legs not seen yet; true if there's something new to draw. */
+    async load(list) {
+      const todo = list.filter(p => String(p.pick || '').includes(':') && !seen.has(key(p)));
+      const got = await Promise.all(todo.map(p => find(p).then(a => { seen.set(key(p), a); return !!a; }).catch(() => false)));
+      return got.some(Boolean);
+    },
+  };
+})();

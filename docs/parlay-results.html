@@ -12,7 +12,7 @@
 <meta name="apple-mobile-web-app-title" content="Retirement League">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Retirement League">
-<meta property="og:title" content="Retirement League — Parlay Results">
+<meta property="og:title" content="Retirement League — Parlay">
 <meta property="og:description" content="Live scores, standings, records and history for the Retirement League.">
 <meta property="og:url" content="https://bradbutcher321.github.io/RetirementLeague/parlay-results.html">
 <meta property="og:image" content="https://bradbutcher321.github.io/RetirementLeague/icons/og-image.png">
@@ -20,64 +20,49 @@
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <style>html{background:#050505}</style>
-<title>Retirement League — Parlay Results</title>
+<title>Retirement League — Parlay</title>
 <!-- The two fonts, from docs/fonts/ (audit X #29): preloaded so headings don't flash in a fallback font. -->
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/big-shoulders-display.woff2">
 <link rel="preload" as="font" type="font/woff2" crossorigin href="fonts/inter.woff2">
 <link rel="stylesheet" href="theme.css?v=82be79d6">
 <link rel="stylesheet" href="nav.css?v=4d5304b0">
+<link rel="stylesheet" href="parlay-edit.css?v=54abc39f">
 <style>
-  /* ---------- Week selector ----------
-     .selector-row and .parlay-select styling both live in theme.css. */
-  /* ---------- Gold outline button ----------
-     The page's two buttons ("Back to current" and the legs' Share) are the
-     same control at two sizes, so they share one definition.
-     Pill-shaped like every other control on the site, and the hover tint is
-     the current gold (212,180,106) rather than the retired #BA9B37 it used
-     to be mixed from -- at 10% the two are close enough to miss side by
-     side, and far enough apart to read as slightly off next to a real gold
-     border. */
-  .back-link, .pill-btn{
-    background: none;
-    border: 1px solid var(--gold);
-    color: var(--gold);
-    font-family: var(--body);
-    font-weight: 600;
-    border-radius: 999px;
-    cursor: pointer;
+  /* ---------- One row on top: Legs | Stats, and the week ---------- */
+  .pl-bar{ display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 14px; }
+  .pl-bar .pl-switch{ margin: 0; }
+  .pl-bar .parlay-select:only-child{ margin-left: auto; }
+  .pl-bar .parlay-select{ flex: 0 1 auto; min-width: 0; }
+  .pill-btn{
+    background: none; border: 1px solid var(--gold); color: var(--gold); font-family: var(--body); font-weight: 600; border-radius: 999px; cursor: pointer;
+    font-size: var(--fs-small); padding: 7px 0; width: 84px; text-align: center; flex-shrink: 0;
   }
-  @media (hover: hover){
-    .back-link:hover, .pill-btn:hover{ background: rgba(212,180,106,0.1); }
-  }
-  .back-link:focus-visible, .pill-btn:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
-  .back-link{ font-size: var(--fs-small); padding: 8px 14px; }
-  .pill-btn{ font-size: var(--fs-small); padding: 7px 0; width: 84px; text-align: center; flex-shrink: 0; }
+  @media (hover: hover){ .pill-btn:hover{ background: rgba(212,180,106,0.1); } }
+  .pill-btn:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
   .legs-actions{ display: flex; gap: 8px; }
   /* The Share button's picture (share.js) is a copy of the hero + legs card
      as it reads on screen, minus the button itself. */
-  .share-shot .legs-actions{ display: none; }
+  .share-shot .legs-actions, .share-shot .leg-edit, .share-shot .pre-you, .share-shot .ask{ display: none; }
   /* The picture keeps each name's and pill's on-screen width to the pixel,
      but iPhone draws the picture's own copy of the font a hair wider -- so
      a name that just fits on screen ("Collin") came out "Col…". In the
      picture they're drawn in full instead; there's room beside each. */
   .share-shot .leg-name, .share-shot .fin{ overflow: visible; text-overflow: clip; }
-  .back-link:disabled{ opacity: 0.5; cursor: default; }
-  @media (hover: hover){
-    .back-link:disabled:hover{ background: none; }
-  }
-  .back-link[hidden]{ display: none; }
-  /* Tuesday to Thursday 5 PM: the way in to Parlay Legs, where each
-     manager enters their own leg. Gone once legs lock. */
-  .legs-banner{
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    min-height: 52px; padding: 10px 16px; margin-bottom: 18px; border-radius: 12px;
-    border: 1px solid var(--lead-line); background: var(--lead-tint); color: var(--text); text-decoration: none;
-  }
-  .legs-banner[hidden]{ display: none; }
-  .legs-banner .lb-text{ min-width: 0; font-size: 0.86rem; color: var(--text-dim); }
-  .legs-banner .lb-text b{ color: var(--text); font-weight: 700; }
-  .legs-banner .lb-go{ flex: none; color: var(--gold); font-weight: 700; font-size: 0.86rem; white-space: nowrap; }
-  .legs-banner:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
+  /* ---------- The team logo or player's face behind each bet (LegArt in parlay-common.js) ---------- */
+  .leg-body.art{ position: relative; padding-left: 54px; }
+  .leg-art{ position: absolute; left: 11px; top: 50%; width: 34px; height: 34px; transform: translateY(-50%); }
+  .leg-art img{ position: absolute; inset: 0; width: 34px; height: 34px; object-fit: contain; }
+  .leg-art.two img{ width: 23px; height: 23px; } .leg-art.two img + img{ inset: auto 0 0 auto; }
+  .leg-art.face{ border-radius: 50%; overflow: hidden; background: rgba(255,255,255,0.07); } .leg-art.face img{ object-fit: cover; object-position: 50% 0; }
+  /* Edit, on every leg you may change while legs are open. */
+  .leg-edit{ position: relative; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--lead-line); background: none; color: var(--gold); font: 700 var(--fs-small) var(--body); cursor: pointer; }
+  .leg-edit::after{ content: ''; position: absolute; inset: -8px -6px; }
+  .leg-edit:focus-visible, .cm-tools .gold-btn:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
+  .cm-tools{ display: flex; gap: 8px; margin-top: 14px; }
+  .cm-tools .gold-btn{ flex: 1 1 0; }
+  .cm-note{ margin: 10px 2px 0; }
+  #edit-view > .cm-tools{ margin: 0 0 14px; }
+  @media (min-width: 900px){ .cm-tools{ justify-content: flex-end; } .cm-tools .gold-btn{ flex: 0 0 auto; min-width: 150px; } #edit-view > .cm-tools{ justify-content: flex-start; } }
 
   /* ---------- Parlay hero: Payout as the one glowing headline number,
      Legs Hit/Lost/Combined Odds/Split as quiet side stats, reusing the
@@ -139,19 +124,22 @@
   .pre-grid i.in{ border: 1px solid var(--lead-line); background: var(--lead-tint); color: var(--gold); }
   .pre-grid i.mine{ border: 2px solid var(--me-ring, #7AAEDB); color: var(--me-ring, #7AAEDB); }
   .pre-grid i.mine:not(.in){ border-style: dashed; }
-  .pre-you{ display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(122,174,219,0.45); background: rgba(122,174,219,0.06); text-decoration: none; color: var(--text); }
+  .pre-you{ display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid rgba(122,174,219,0.45); background: rgba(122,174,219,0.06); color: var(--text); }
   .pre-you > div{ flex: 1; min-width: 0; }
   .pre-you .t{ font-weight: 700; font-size: 0.92rem; }
   .pre-you .s{ color: var(--text-dim); font-size: var(--fs-small); margin-top: 2px; overflow-wrap: anywhere; }
-  .pre-you .go{ flex: none; height: 38px; padding: 0 16px; border-radius: 999px; display: inline-flex; align-items: center; font-weight: 700; font-size: 0.84rem; white-space: nowrap; border: 1px solid var(--gold); color: var(--gold); }
+  .pre-you .go{ flex: none; height: 44px; background: none; font-family: var(--body); cursor: pointer; padding: 0 16px; border-radius: 999px; display: inline-flex; align-items: center; font-weight: 700; font-size: 0.84rem; white-space: nowrap; border: 1px solid var(--gold); color: var(--gold); }
   .pre-you .go.solid{ background: var(--gold); color: var(--ctl-on-ink); }
-  .pre-you:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
+  .pre-you .leg-art{ position: relative; left: 0; top: 0; transform: none; flex: none; }
+  .pre-you .go:focus-visible{ outline: 2px solid var(--gold); outline-offset: 2px; }
   .pre-wait{ margin-top: 14px; }
   .pre-wait .k{ display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; color: var(--text-dim); font-size: var(--fs-small); }
   .pre-wait .k b{ color: var(--text); font-weight: 600; }
   .pre-wait .names{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
   .pre-wait .names span{ height: 28px; padding: 0 11px; border-radius: 999px; border: 1px solid var(--line); display: inline-flex; align-items: center; font-size: var(--fs-small); font-weight: 600; color: var(--text-dim); }
-  .pre-wait .names span.mine{ color: var(--me-ring, #7AAEDB); border-color: rgba(122,174,219,0.5); }
+  .pre-wait .names span.mine, .pre-wait .names button.mine{ color: var(--me-ring, #7AAEDB); border-color: rgba(122,174,219,0.5); }
+  .pre-wait .names button{ position: relative; height: 36px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--lead-line); background: none; color: var(--gold); font: 600 var(--fs-small) var(--body); cursor: pointer; }
+  .pre-wait .names button::after{ content: ''; position: absolute; inset: -4px -3px; }
 
   .hero-chips{ display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; position: relative; }
   .hero-chip{ display: inline-flex; align-items: center; background: rgba(255,255,255,0.04); border: 1px solid var(--line); border-radius: 999px; padding: 5px 11px; font-size: var(--fs-small); color: var(--text); }
@@ -168,7 +156,9 @@
   @media (min-width: 900px){
     .legs-head{ display: grid; grid-template-columns: 78px minmax(0, 1fr); color: var(--text-dim); font-size: var(--fs-label); font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; }
     .legs-head > span{ text-align: center; }
-    .legs-head > div{ display: grid; grid-template-columns: 110px minmax(0, 1fr) 60px 120px 70px; column-gap: 16px; padding: 0 16px; }
+    .legs-head > div{ display: grid; grid-template-columns: 110px minmax(0, 1fr) 60px 120px 70px; column-gap: 16px; padding: 0 16px 0 60px; }
+    /* Every leg leaves room for a picture, so the columns line up. */
+    .legs-list .leg-body{ padding-left: 60px; } .leg-art{ left: 14px; }
     .legs-head .r{ text-align: right; }
   }
 
@@ -181,7 +171,7 @@
       <div class="header-row">
         <div>
           <div class="eyebrow">Retirement League</div>
-          <h1>Parlay</h1><!-- The Parlay switch under the title (nav.js, audit X #6) says which page. -->
+          <h1>Parlay</h1><!-- The Legs | Stats switch under the title (nav.js) says which page. -->
         </div>
         <div class="updated-block">
           <div class="updated-label">Updated</div>
@@ -190,24 +180,19 @@
       </div>
     </header>
 
-    <a class="legs-banner" id="legs-banner" href="parlay-legs.html" hidden></a>
+    <!-- Which week, beside the Legs | Stats switch nav.js draws. -->
+    <div class="pl-bar" id="pl-bar"><select class="parlay-select" id="week-select" aria-label="Week" autocomplete="off"></select></div>
 
-    <section>
-      <!-- No section heading: the Year/Week controls below already say which
-           parlay is on screen, and the card itself carries a "2026 · Week 4"
-           ribbon, so a "Current Parlay" / "Past Parlay" line said it a third
-           time. "Back to current" is what still marks the past case. -->
-      <div class="selector-row">
-        <div class="selector-group">
-          <label class="selector-label" for="year-select">Year</label>
-          <select class="parlay-select" id="year-select" autocomplete="off"></select>
-        </div>
-        <div class="selector-group">
-          <label class="selector-label" for="week-select">Week</label>
-          <select class="parlay-select" id="week-select" autocomplete="off"></select>
-        </div>
-        <button type="button" class="back-link" id="back-to-current" hidden>Back to current</button>
+    <!-- A commissioner's Edit the week (parlay-edit.js), in place of the week. -->
+    <div id="edit-view" hidden>
+      <div class="cm-tools"></div>
+      <div class="cm-cols">
+        <div class="cm-side"><section class="glass" id="week-card"><div class="panel-title" id="week-title">The bet</div><div class="panel-body" id="week-body"></div></section></div>
+        <section class="glass"><div class="panel-title" id="board-title"></div><div class="panel-body"><div id="board"></div><div class="savebar" id="savebar" hidden></div></div></section>
       </div>
+    </div>
+
+    <section id="week-view">
       <div id="current-container">
         <span class="sr-only">Loading parlay…</span>
         <div class="sk-stack" aria-hidden="true"><div class="sk sk-hero"><div class="sk-main" style="gap:14px"><div class="sk-row"><i class="p" style="width:128px;height:26px"></i><i class="p" style="width:68px;height:26px"></i></div><i style="width:90px;height:14px;margin-top:6px"></i><i style="width:min(60%,230px);height:46px"></i><div class="sk-chips"><i class="p" style="width:150px;height:36px"></i><i class="p" style="width:170px;height:36px"></i></div></div><div class="sk-side" style="--n:4"><div><i style="width:44%;height:11px"></i><i style="width:30%;height:24px"></i></div><div><i style="width:44%;height:11px"></i><i style="width:30%;height:24px"></i></div><div><i style="width:44%;height:11px"></i><i style="width:30%;height:24px"></i></div><div><i style="width:44%;height:11px"></i><i style="width:30%;height:24px"></i></div></div></div><div class="sk"><div class="sk-row"><i style="width:20%;height:16px"></i><i class="p" style="width:136px;height:42px"></i></div><div class="sk-item" style="padding:14px 16px"><div class="sk-row"><i style="width:22%;height:16px"></i><i class="p" style="width:96px;height:24px"></i></div><i style="width:72%;height:12px"></i></div><div class="sk-item" style="padding:14px 16px"><div class="sk-row"><i style="width:22%;height:16px"></i><i class="p" style="width:96px;height:24px"></i></div><i style="width:72%;height:12px"></i></div><div class="sk-item" style="padding:14px 16px"><div class="sk-row"><i style="width:22%;height:16px"></i><i class="p" style="width:96px;height:24px"></i></div><i style="width:72%;height:12px"></i></div><div class="sk-item" style="padding:14px 16px"><div class="sk-row"><i style="width:22%;height:16px"></i><i class="p" style="width:96px;height:24px"></i></div><i style="width:72%;height:12px"></i></div><div class="sk-item" style="padding:14px 16px"><div class="sk-row"><i style="width:22%;height:16px"></i><i class="p" style="width:96px;height:24px"></i></div><i style="width:72%;height:12px"></i></div><div class="sk-item" style="padding:14px 16px"><div class="sk-row"><i style="width:22%;height:16px"></i><i class="p" style="width:96px;height:24px"></i></div><i style="width:72%;height:12px"></i></div></div></div>
@@ -217,13 +202,14 @@
     <footer id="site-footer" hidden></footer>
   </div>
 
-<script src="nav.js?v=7a727ee8"></script>
+<script src="nav.js?v=849a93b3"></script>
 <script src="page-common.js?v=dc77d7c7"></script>
 <script src="share.js?v=3bc58341"></script>
-<script src="parlay-common.js?v=416c0034"></script>
+<script src="parlay-common.js?v=feb185d5"></script>
+<script>const WORKER_URL = 'https://retirement-league-refresh-proxy.bradbutcher321.workers.dev';</script>
+<script src="parlay-note.js?v=7912f7ea"></script>
+<script src="parlay-edit.js?v=03ff4c12"></script>
 <script>
-  const WORKER_URL = 'https://retirement-league-refresh-proxy.bradbutcher321.workers.dev';
-
   // fmtOdds and fmtMoney live in parlay-common.js (audit X #33).
   const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   // A sheet game time ("2026-10-18T13:00:00", Eastern, no zone) read as the
@@ -321,7 +307,7 @@
     return `<span class="fin${entry.tone ? ' ' + entry.tone : ''}">${esc(text)}</span>`;
   }
 
-  // The bet as Parlay Legs shows it: the bet type in white, then the rest.
+  // The bet: the bet type in white, then the rest.
   // A prop's bet names only its player, so the game they're in follows when
   // the Worker found it ("Anytime TD · Zay Flowers · BAL vs. CLE").
   function betHtml(p) {
@@ -470,10 +456,11 @@
     const meName = b.players.find(p => isMe(p));
     const myLeg = meName && b.legs.find(l => l.player === meName);
     const grid = b.players.map(p => `<i class="${inSet.has(p) ? 'in' : ''}${isMe(p) ? ' mine' : ''}" title="${esc(p)}${inSet.has(p) ? ' · in' : ' · not in yet'}">${esc(monogram(p))}</i>`).join('');
+    // Signed in, the server's word on who you are; otherwise the name picked under You.
     const you = !meName ? ''
       : myLeg
-        ? `<a class="pre-you" href="parlay-legs.html"><div><div class="t">Your leg is in</div><div class="s">${esc(legText(myLeg))}</div></div><span class="go">Change</span></a>`
-        : `<a class="pre-you" href="parlay-legs.html"><div><div class="t">You're not in yet</div><div class="s">The board shows what's taken, so you won't double up.</div></div><span class="go solid">Enter your leg</span></a>`;
+        ? `<div class="pre-you">${LegArt.html({ sport: myLeg.sport, pick: legText(myLeg) })}<div><div class="s" style="margin:0">Your leg</div><div class="t">${esc(legText(myLeg))} <span class="leg-odds">${esc(fmtOdds(myLeg.odds))}</span></div></div><button type="button" class="go" data-leg="">Change</button></div>`
+        : `<div class="pre-you"><div><div class="t">You haven't picked yet</div></div><button type="button" class="go solid" data-leg="">Enter your leg</button></div>`;
     return `
       <div class="glass hero2" style="position:relative">
         <span class="badge week-ribbon">Week ${esc(week.week)}${dates ? ` · ${esc(dates)}` : ''}</span>
@@ -482,16 +469,26 @@
           <div class="pre-count">${inSet.size}<small>of ${b.players.length} in</small></div>
           <div class="pre-sub">Locks <b>${esc(etWhen(b.locksAt))}</b>${sofar}</div>
           <div class="pre-grid" role="img" aria-label="${inSet.size} of ${b.players.length} legs in">${grid}</div>
-          ${you}
+          ${you}${ParlayEdit.askHtml()}
         </div>
       </div>`;
   }
+  // While legs are open: a commissioner may change any leg, everyone else their own.
+  const canEdit = (name, b) => ParlayEdit.isCm() || (b.me && b.me === name);
+  function toolsHtml(week, editing) {
+    const b = ParlayEdit.board();
+    if (!ParlayEdit.isCm()) return '';
+    const onBoard = b.year === week.year && b.week === week.week;
+    return `<div class="cm-tools"><button type="button" class="gold-btn${editing ? ' solid' : ''}" data-tool="${editing ? 'done' : 'edit'}">${editing ? 'Done editing' : 'Edit the week'}</button>${onBoard ? `<button type="button" class="gold-btn quiet" data-tool="lock"${locking ? ' disabled' : ''}>${locking ? 'One moment…' : ParlayEdit.shut() ? 'Unlock legs' : 'Lock legs'}</button>` : ''}</div>${toolNote ? `<p class="msg bad cm-note">${esc(toolNote)}</p>` : ''}`;
+  }
+  let locking = false, toolNote = '';
   // The managers still out, as one line under the legs instead of a row each.
   function waitingHtml(b) {
     const out = b.players.filter(p => !b.legs.some(l => l.player === p));
     if (!out.length) return '';
-    return `<div class="pre-wait"><div class="k"><span><b>Waiting on ${out.length}</b></span><span>Chance to cash shows once all ${b.players.length} are in</span></div>
-      <div class="names">${out.map(p => `<span class="${isMe(p) ? 'mine' : ''}">${esc(p)}</span>`).join('')}</div></div>`;
+    const mine = p => (isMe(p) ? 'mine' : '');
+    return `<div class="pre-wait"><div class="k"><b>Waiting on ${out.length}</b></div>
+      <div class="names">${out.map(p => ParlayEdit.isCm() ? `<button type="button" class="${mine(p)}" data-leg="${esc(p)}">Add ${esc(p)}</button>` : `<span class="${mine(p)}">${esc(p)}</span>`).join('')}</div></div>`;
   }
 
   function renderParlay(week, players, live, record, board) {
@@ -516,16 +513,17 @@
         lastDay = day;
       }
       const entry = p.result === 'Pending' ? (live || {})[`${week.year}:${week.week}:${name}`] : null;
+      const art = LegArt.html(p);
       const tone = entry && entry.tone ? ` live-${entry.tone}` : '';
       rows.push(`
       <div class="leg ${p.result}${tone}${isMe(name) ? ' me' : ''}">
         ${railHtml(p, entry)}
-        <div class="leg-body">
+        <div class="leg-body${art ? ' art' : ''}">${art}
           <span class="leg-name">${esc(name)}</span>
           <span class="leg-odds">${esc(fmtOdds(p.odds))}</span>
           <div class="leg-bet">${betHtml(p)}</div>
           <span class="leg-score">${entry ? livePillHtml(p, entry) : finalChipHtml(p)}</span>
-          <span class="leg-status">${statusHtml(p, entry)}</span>
+          <span class="leg-status">${pre && canEdit(name, board) ? `<button type="button" class="leg-edit" data-leg="${esc(name)}" aria-label="Edit ${esc(name)}'s leg">Edit</button>` : statusHtml(p, entry)}</span>
         </div>
       </div>`);
     });
@@ -546,150 +544,159 @@
     const share = legs.length
       ? '<button type="button" class="pill-btn" id="leg-share">Share</button>'
       : '';
-    return `${hero}
+    return `${hero}${toolsHtml(week)}
       <div class="glass" style="margin-top:14px">
         <div class="panel-title">Legs<span class="legs-actions">${share}</span></div>
         <div class="panel-body legs-list">${head}${rows.join('') || (pre ? '<p class="loading-row">No legs in yet.</p>' : '')}${pre ? waitingHtml(board) : ''}</div>
       </div>`;
   }
 
-  // ---------- The leg board, and the Parlay Legs banner ----------
-  // The banner is the way in to Parlay Legs while legs are open. On the
-  // open week itself the hero carries that (audit VIII #10), so the banner
-  // only shows when another week is on screen.
-  let board = null, boardShown = null;
-  function loadLegBoard() {
-    return fetch(WORKER_URL + '/legs', { cache: 'no-store', headers: authHeaders() })
-      .then(r => r.ok ? r.json() : null)
-      .then(b => { if (b) { board = b; if (boardShown) boardShown(); } })
-      .catch(() => {});
+  // ---------- The weeks, with the leg board's own on top ----------
+  // The board (GET /legs) has the week being picked minutes before
+  // /parlay-stats does. Once a leg is graded, /parlay-stats has the last word.
+  function withBoard(weeks, b) {
+    if (!b) return weeks;
+    const old = weeks.find(w => w.year === b.year && w.week === b.week);
+    if (old ? Object.values(old.picks).some(p => p.result === 'Win' || p.result === 'Loss') : !b.legs.length && !b.open) return weeks;
+    const picks = {};
+    for (const l of b.legs) {
+      const pick = legText(l), was = old && old.picks[l.player];
+      picks[l.player] = { ...(was && was.pick === pick ? was : { result: l.bet_type === 'No Bet' ? 'Void' : 'Pending', detail: null }), pick, sport: l.sport, odds: l.odds, gametime: l.gametime || null };
+    }
+    const base = old || { sacko: null, final: { odds: null, payout: null, split: null, result: 'Pending' }, killed_by: [] };
+    return [...weeks.filter(w => w !== old), { ...base, year: b.year, week: b.week, picks }];
   }
-  function drawBanner(shownWeek) {
-    const el = document.getElementById('legs-banner');
-    const b = board;
-    if (!b || !b.open || b.locked || (shownWeek && isPreLock(shownWeek, b))) { el.hidden = true; return; }
-    const mineIn = b.legs.some(l => isMe(l.player));
-    el.innerHTML = `<span class="lb-text"><b>Week ${b.week} legs are open.</b> ${b.legs.length} of ${b.players.length} in · locks ${esc(etWhen(b.locksAt))}</span>
-      <span class="lb-go">${mineIn ? 'See the legs' : 'Enter your leg'} ›</span>`;
-    el.hidden = false;
-  }
-  loadLegBoard();
 
   // ---------- Wiring ----------
-  // The Worker's parlay blob (worker/src/parlayData.js).
-  fetch(WORKER_URL + '/parlay-stats', { cache: 'no-store' })
-    .then(res => res.json())
-    .then(data => {
-      let { players, weeks } = data;
-      let live = data.live || {};
-      let record = furthestRecord(data.stats);
-      let current = weeks[weeks.length - 1];
-      const yearSel = document.getElementById('year-select');
-      const weekSel = document.getElementById('week-select');
-      const backBtn = document.getElementById('back-to-current');
-      const container = document.getElementById('current-container');
-      function fillYears() {
-        const years = [...new Set(weeks.map(w => w.year))].sort((a, b) => b - a);
-        yearSel.innerHTML = years.map(y => `<option value="${y}">${y}</option>`).join('');
-      }
-      fillYears();
+  (() => {
+    const $ = id => document.getElementById(id);
+    const weekSel = $('week-select'), container = $('current-container'), editView = $('edit-view'), weekView = $('week-view');
+    const asked = new URLSearchParams(location.search);
+    let data = null, weeks = [], current = null, picked = null, editing = false, drawn = '', first = true;
+    const same = (a, b) => !!a && !!b && a.year === b.year && a.week === b.week;
+    const shown = () => weeks.find(w => same(w, picked)) || current;
 
-      function fillWeeks(preferred) {
-        const inYear = weeks.filter(w => w.year === Number(yearSel.value)).sort((a, b) => b.week - a.week);
-        weekSel.innerHTML = inYear.map(w => `<option value="${w.week}">Week ${w.week}</option>`).join('');
-        if (preferred !== undefined && inYear.some(w => w.week === preferred)) weekSel.value = preferred;
-      }
-      // The Share button's picture (share.js): the hero + legs card as it
-      // reads on screen. Redrawn a moment after every render -- a week
-      // change, a live-score poll -- and dropped the instant the card
-      // changes, so a tap never shares a stale picture.
-      const shot = RLShare.make({
-        eager: true,
-        nodes: () => [...container.children],
-        eyebrow: 'Retirement League',
-        name: () => `parlay-${yearSel.value}-week-${weekSel.value}.png`,
-      });
-      function showSelected() {
-        const w = weeks.find(x => x.year === Number(yearSel.value) && x.week === Number(weekSel.value));
-        if (!w) return;
-        const isCurrent = w === current;
-        backBtn.hidden = isCurrent;
-        container.innerHTML = renderParlay(w, players, live, record, board);
-        drawBanner(w);
-        shot.queue();
-      }
-      // Delegated once on the container, since showSelected() rebuilds the
-      // legs' markup wholesale on every selection change and every 2-minute
-      // live-score poll. On a phone, the picture goes to the share sheet
-      // (straight into Messages); anywhere else, onto the clipboard to
-      // paste. If either is refused, the picture opens on screen to save by
-      // hand.
-      container.addEventListener('click', e => {
-        const shareBtn = e.target.closest('#leg-share');
-        if (shareBtn) shot.share(shareBtn);
-      });
-      function selectCurrent() {
-        yearSel.value = current.year;
-        fillWeeks(current.week);
-        showSelected();
-      }
-      selectCurrent();
-      boardShown = showSelected;
-      riseIn(container.children);
-      yearSel.addEventListener('change', () => { fillWeeks(); showSelected(); });
-      weekSel.addEventListener('change', showSelected);
-      backBtn.addEventListener('click', selectCurrent);
-
-      // Re-fetches the same endpoint every couple minutes (one cheap KV
-      // read) and re-renders the week on screen in place, keeping the
-      // year/week you picked. The whole answer, not just the live scores:
-      // a leg graded Hit or Lost, a new week's picks and the record line
-      // live in the weeks, so a poll (or a pull to refresh) that kept only
-      // `live` left every result as it was at open. If you were on the
-      // current week and a new one has started, you move to it.
-      // The Worker refreshes live scores every other minute during a game.
-      // Hidden tabs skip the poll; coming back catches up if it's gone stale.
-      const LIVE_POLL_MS = 120000;
-      let liveLoadAt = Date.now();
-      function pollLive(all) {
-        liveLoadAt = Date.now();
-        // Until the lock, who's in changes by the minute too; a pull also
-        // catches a week's legs opening.
-        const legsP = all || (board && board.open && !board.locked) ? loadLegBoard() : null;
-        return fetch(WORKER_URL + '/parlay-stats', { cache: 'no-store' })
-          .then(res => res.json())
-          .then(async fresh => {
-            if (Array.isArray(fresh.weeks) && fresh.weeks.length) {
-              const onCurrent = Number(yearSel.value) === current.year && Number(weekSel.value) === current.week;
-              const y = Number(yearSel.value), wk = Number(weekSel.value);
-              players = fresh.players || players;
-              weeks = fresh.weeks;
-              record = furthestRecord(fresh.stats);
-              current = weeks[weeks.length - 1];
-              fillYears();
-              if (onCurrent) yearSel.value = current.year;
-              else yearSel.value = weeks.some(w => w.year === y) ? y : current.year;
-              fillWeeks(onCurrent ? current.week : wk);
-              document.getElementById('updated-at').textContent = formatUpdated(fresh.generated_at);
-            }
-            live = fresh.live || {};
-            await legsP;
-            showSelected();
-          })
-          .catch(() => {}); // a missed poll just tries again next interval
-      }
-      setInterval(() => { if (!document.hidden) pollLive(); }, LIVE_POLL_MS);
-      window.pageRefresh = () => pollLive(true); // pull to refresh (page-common.js)
-      document.addEventListener('visibilitychange', () => {
-        if (!document.hidden && Date.now() - liveLoadAt >= LIVE_POLL_MS) pollLive();
-      });
-
-      document.getElementById('updated-at').textContent = formatUpdated(data.generated_at);
-    })
-    .catch(err => {
-      console.error('Parlay data error:', err);
-      document.getElementById('current-container').innerHTML = '<div class="loading-row" style="color:var(--loss);">Error loading parlay data.</div>';
+    // The Share button's picture (share.js): the hero and the legs as they
+    // read on screen. Redrawn a moment after every render, so a tap never
+    // shares a stale picture.
+    const shot = RLShare.make({
+      eager: true,
+      nodes: () => [...container.children].filter(x => x.classList.contains('glass')),
+      eyebrow: 'Retirement League',
+      name: () => `parlay-${shown().year}-week-${shown().week}.png`,
     });
+
+    function setUrl() {
+      const u = new URL(location.href), w = shown();
+      for (const k of ['year', 'week', 'for', 'edit']) u.searchParams.delete(k);
+      if (!same(w, current)) { u.searchParams.set('year', w.year); u.searchParams.set('week', w.week); }
+      if (u.href !== location.href) history.replaceState(history.state, '', u);
+    }
+    function fillWeeks() {
+      const years = [...new Set(weeks.map(w => w.year))].sort((a, b) => b - a);
+      const html = years.map(y => `<optgroup label="${y}">${weeks.filter(w => w.year === y).sort((a, b) => b.week - a.week).map(w => `<option value="${y}:${w.week}">${y} · Week ${w.week}</option>`).join('')}</optgroup>`).join('');
+      if (weekSel.dataset.html !== html) { weekSel.innerHTML = html; weekSel.dataset.html = html; }
+      const w = shown();
+      weekSel.value = `${w.year}:${w.week}`;
+    }
+    function draw() {
+      if (!data) return;
+      const board = ParlayEdit.board(), w = shown();
+      if (editing) { editView.querySelector('.cm-tools').outerHTML = toolsHtml(w, true).replace(/<p class="msg.*$/, '') || '<div class="cm-tools"></div>'; return; }
+      const html = renderParlay(w, data.players, data.live || {}, furthestRecord(data.stats), board);
+      if (html === drawn) return;
+      drawn = html;
+      container.innerHTML = html;
+      if (first) { first = false; riseIn(container.children); }
+      shot.queue();
+      LegArt.load(Object.values(w.picks)).then(fresh => { if (fresh) draw(); });
+    }
+    // New numbers or a new board: the week list, then the page.
+    function refresh() {
+      if (!data) return;
+      const wasOn = !picked || same(picked, current);
+      weeks = withBoard(data.weeks, ParlayEdit.board()).slice().sort((a, b) => a.year - b.year || a.week - b.week);
+      current = weeks[weeks.length - 1];
+      if (wasOn && !editing) picked = { year: current.year, week: current.week };
+      if (editing && !ParlayEdit.isCm()) leaveEdit();
+      fillWeeks();
+      draw();
+    }
+    const top = () => scrollTo({ top: 0, behavior: 'auto' });
+    function edit() {
+      editing = true; toolNote = '';
+      weekView.hidden = true; editView.hidden = false;
+      ParlayEdit.startEdit(shown().year, shown().week);
+      draw(); top();
+    }
+    function leaveEdit() {
+      editing = false; drawn = '';
+      ParlayEdit.stopEdit();
+      weekView.hidden = false; editView.hidden = true;
+    }
+    weekSel.addEventListener('change', () => {
+      if (editing && !ParlayEdit.okToLeave()) { fillWeeks(); return; }
+      const [year, week] = weekSel.value.split(':').map(Number);
+      picked = { year, week }; toolNote = '';
+      setUrl();
+      if (editing) edit(); else { draw(); top(); }
+    });
+    async function toggleLock() {
+      const b = ParlayEdit.board(), lock = !ParlayEdit.shut();
+      if (!confirm(lock ? `Lock Week ${b.week}? Nobody can change a leg after this, and Hard Rock's latest odds are pulled for every leg.` : `Unlock Week ${b.week}? Everyone can change their leg again.`)) return;
+      locking = true; draw();
+      toolNote = await ParlayEdit.setLock(lock);
+      locking = false;
+      refresh();
+      // Locked: straight to the odds that moved, with the Sacko and payout to fill in.
+      if (lock && !toolNote && !editing) edit();
+      else if (editing && toolNote) alert(toolNote);
+    }
+    document.querySelector('.wrap').addEventListener('click', e => {
+      const t = e.target.closest('button');
+      if (!t || t.disabled) return;
+      if (t.id === 'leg-share') shot.share(t);
+      else if ('leg' in t.dataset) ParlayEdit.openLeg(t.dataset.leg || null);
+      else if (t.closest('.ask') && t.dataset.act) ParlayEdit.askTap(t.dataset.act);
+      else if (t.dataset.tool === 'edit') edit();
+      else if (t.dataset.tool === 'done') { if (ParlayEdit.okToLeave()) { leaveEdit(); refresh(); top(); } }
+      else if (t.dataset.tool === 'lock') toggleLock();
+    });
+
+    // Every couple of minutes, and on coming back: live scores, results and
+    // new weeks. The leg board keeps its own time (parlay-edit.js).
+    const LIVE_POLL_MS = 120000;
+    let loadedAt = 0;
+    function load() {
+      loadedAt = Date.now();
+      return fetch(WORKER_URL + '/parlay-stats', { cache: 'no-store' }).then(r => r.json()).then(d => {
+        if (!Array.isArray(d.weeks) || !d.weeks.length) throw new Error('no weeks');
+        data = d;
+        ParlayEdit.setStats(d);
+        $('updated-at').textContent = formatUpdated(d.generated_at);
+        refresh();
+      });
+    }
+    const quiet = () => load().catch(() => {}); // a missed poll just tries again next interval
+    setInterval(() => { if (!document.hidden) quiet(); }, LIVE_POLL_MS);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - loadedAt >= LIVE_POLL_MS) quiet(); });
+    window.pageRefresh = () => Promise.all([quiet(), ParlayEdit.load()]); // pull to refresh (page-common.js)
+    window.addEventListener('rl-me', () => { drawn = ''; draw(); });
+
+    // The board first, so the page doesn't open on last week and jump.
+    const boardP = ParlayEdit.start({ board: refresh, saved: quiet });
+    Promise.all([load(), boardP]).then(() => {
+      const y = Number(asked.get('year')) || current.year, w = Number(asked.get('week'));
+      if (w && weeks.some(x => same(x, { year: y, week: w }))) picked = { year: y, week: w };
+      const who = asked.get('for'), b = ParlayEdit.board();
+      fillWeeks(); draw(); setUrl();
+      if (asked.has('edit') && ParlayEdit.isCm()) edit();
+      else if (who && b) ParlayEdit.openLeg(ParlayEdit.isCm() && b.players.includes(who) ? who : null);
+    }).catch(err => {
+      console.error('Parlay data error:', err);
+      if (!data) container.innerHTML = '<div class="loading-row" style="color:var(--loss);">Error loading parlay data.</div>';
+    });
+  })();
 </script>
 <script src="track.js?v=0cbf34b9" defer></script>
 </body>

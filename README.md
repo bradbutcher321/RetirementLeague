@@ -21,8 +21,11 @@ Sheet, where all of this started, was retired on 2026-12-29.
   that could've been set — see below), Rivalries, Draft & Roster, and
   History. Reads a static `docs/data/franchise.json` file, since this data
   only changes when results are entered.
-- **Parlay Results** (`docs/parlay-results.html`) — the current week's
-  parlay (with a week/year picker for past weeks), plus betting stats,
+- **Parlay** (`docs/parlay-results.html`) — the current week's parlay (with
+  a week picker for past weeks). While legs are open, each manager enters
+  theirs here in a sheet, and a commissioner can edit any leg, edit any
+  week and lock the legs (`docs/parlay-edit.js`). `docs/parlay-stats.html`
+  has the betting stats,
   breakdowns, and "how far parlays get" charts, each with their own
   year / all-time tabs. Reads live from the Worker's `/parlay-stats` route
   (see the Cloudflare architecture note below), not a committed file. A

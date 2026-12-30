@@ -462,7 +462,7 @@
     <footer id="site-footer" hidden></footer>
   </div>
 
-<script src="nav.js?v=7a727ee8"></script>
+<script src="nav.js?v=849a93b3"></script>
 <script src="page-common.js?v=dc77d7c7"></script>
 <script src="bets.js?v=aee58a49"></script>
 <script src="achievements.js?v=db57e048"></script>
@@ -1464,8 +1464,8 @@
           const leg = board.legs.find(l => l.player === name);
           const locks = new Date(board.locksAt).toLocaleString('en-US', { weekday: 'short', hour: 'numeric', minute: '2-digit', ...ET }).replace(',', '');
           todo.push(leg
-            ? `<a class="pf-todo" href="parlay-legs.html"><span class="yu-ic">${IC.ticket}</span><div><b>Your leg is in</b><span class="s">${esc(String(leg.raw_pick || '').replace(/\s*\([+-]?\d+\)\s*$/, ''))}</span></div><span class="pf-pill">Change</span></a>`
-            : `<a class="pf-todo" href="parlay-legs.html"><span class="yu-ic">${IC.ticket}</span><div><b>Parlay leg not in</b><span class="s">Locks ${esc(locks)} · ${board.legs.length} of ${board.players.length} in</span></div><span class="pf-pill solid">Enter</span></a>`);
+            ? `<a class="pf-todo" href="parlay-results.html"><span class="yu-ic">${IC.ticket}</span><div><b>Your leg is in</b><span class="s">${esc(String(leg.raw_pick || '').replace(/\s*\([+-]?\d+\)\s*$/, ''))}</span></div><span class="pf-pill">Change</span></a>`
+            : `<a class="pf-todo" href="parlay-results.html"><span class="yu-ic">${IC.ticket}</span><div><b>Parlay leg not in</b><span class="s">Locks ${esc(locks)} · ${board.legs.length} of ${board.players.length} in</span></div><span class="pf-pill solid">Enter</span></a>`);
         }
       }
       const href = mine ? 'index.html' : pageLink('head-to-head.html', { a: name, b: opp });

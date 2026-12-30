@@ -304,7 +304,7 @@
     <footer id="site-footer" hidden></footer>
   </div>
 
-<script src="nav.js?v=7a727ee8"></script>
+<script src="nav.js?v=849a93b3"></script>
 <script src="page-common.js?v=dc77d7c7"></script>
 <script src="lore-eggs.js?v=2ac42062"></script>
 <script>
@@ -555,7 +555,7 @@
   // A manager in the roll call: their avatar ringed for their leg, a check
   // once it's in and a bell when they get notifications. Opens Parlay Legs
   // for them.
-  const rollCell = (n, cls, sub = '') => `<a class="cm-rc" href="parlay-legs.html?for=${encodeURIComponent(n)}" aria-label="${esc(n)}${cls === 'in' ? ': leg in' : cls === 'out' ? ': no leg yet' : ''}"><span class="cm-avw">${avatarHtml(n, logos, cls)}${cls === 'in' ? `<span class="ck">${I.check}</span>` : ''}${pushOn(n) && (cls === 'in' || cls === 'out') ? `<span class="bl">${I.bell}</span>` : ''}</span>${sub ? `<em>${esc(sub)}</em>` : `<span>${esc(n)}</span>`}</a>`;
+  const rollCell = (n, cls, sub = '') => `<a class="cm-rc" href="parlay-results.html?for=${encodeURIComponent(n)}" aria-label="${esc(n)}${cls === 'in' ? ': leg in' : cls === 'out' ? ': no leg yet' : ''}"><span class="cm-avw">${avatarHtml(n, logos, cls)}${cls === 'in' ? `<span class="ck">${I.check}</span>` : ''}${pushOn(n) && (cls === 'in' || cls === 'out') ? `<span class="bl">${I.bell}</span>` : ''}</span>${sub ? `<em>${esc(sub)}</em>` : `<span>${esc(n)}</span>`}</a>`;
 
   function heroHtml() {
     const W = parlayWeek();
@@ -679,7 +679,7 @@
     else if (l.result === 'Void') sub = 'Void';
     else if (l.result) { cls = l.result === 'Win' ? 'is-win' : 'is-loss'; sub = l.result === 'Win' ? 'Won' : 'Lost'; }
     else sub = l.gt ? gtTime(l.gt).replace(/ [AP]M$/, '') : P.legsIn.includes(l.n) ? 'In' : 'No leg';
-    return `<a class="cm-leg item ${cls}" href="parlay-legs.html?for=${encodeURIComponent(l.n)}"${l.pick ? ` title="${esc(l.pick)}"` : ''}>${avatarHtml(l.n, logos)}<span class="cm-main"><b>${esc(l.n)}</b><small>${esc(sub)}</small></span></a>`;
+    return `<a class="cm-leg item ${cls}" href="parlay-results.html?for=${encodeURIComponent(l.n)}"${l.pick ? ` title="${esc(l.pick)}"` : ''}>${avatarHtml(l.n, logos)}<span class="cm-main"><b>${esc(l.n)}</b><small>${esc(sub)}</small></span></a>`;
   }
   function betSplit(pay, n, can) {
     if (!can) return 'Fill these in once the legs lock and the bet is placed.';
@@ -718,9 +718,9 @@
       ${access === 'session' || W.phase > 1 ? '' : '<p class="cm-fine">Sign in as a commissioner to lock or unlock the legs.</p>'}${pricedHtml(P)}`,
       `<span class="cm-count${W.phase === 0 ? '' : ' dim'}">${W.phase >= 3 ? `${W.wins} of ${W.slip} hit` : `${P.legsIn.length} of ${P.players.length} in`}</span>`);
     // Legs the grader left for a person: a push, a Coin Toss, a name ESPN spells differently.
-    const review = (ov.parlayReview || []).map(r => `<div class="cm-line item is-loss"><div class="cm-main"><div class="cm-name">${esc(r.player)} · ${r.year} Week ${r.week}</div><div class="cm-sub">${esc(r.raw_pick || r.bet_type || '')}</div><div class="cm-sub bad">${esc(r.review)}</div></div><a class="cm-btn dim" href="parlay-legs.html?year=${r.year}&week=${r.week}">Set result</a></div>`).join('');
+    const review = (ov.parlayReview || []).map(r => `<div class="cm-line item is-loss"><div class="cm-main"><div class="cm-name">${esc(r.player)} · ${r.year} Week ${r.week}</div><div class="cm-sub">${esc(r.raw_pick || r.bet_type || '')}</div><div class="cm-sub bad">${esc(r.review)}</div></div><a class="cm-btn dim" href="parlay-results.html?year=${r.year}&week=${r.week}">Set result</a></div>`).join('');
     const more = panel('More', `<div class="cm-list">
-      <a class="cm-li" href="parlay-legs.html"><span class="cm-ic">${I.ticket}</span><div class="cm-main"><div class="cm-name">Parlay Legs board</div><div class="cm-sub">Every leg, any week, or paste Jon's note</div></div><span class="cm-chev">${I.chev}</span></a>
+      <a class="cm-li" href="parlay-results.html"><span class="cm-ic">${I.ticket}</span><div class="cm-main"><div class="cm-name">Parlay</div><div class="cm-sub">Every leg, any week</div></div><span class="cm-chev">${I.chev}</span></a>
       <a class="cm-li" href="#tables"><span class="cm-ic">${I.table}</span><div class="cm-main"><div class="cm-name">Jon's Tables</div><div class="cm-sub">Season table and any week's legs, ready to copy</div></div><span class="cm-chev">${I.chev}</span></a>
       <div class="cm-li"><span class="cm-ic">${I.sync}</span><div class="cm-main"><div class="cm-name">Parlay data</div><div class="cm-sub">${busy === 'parlay' ? 'Grading…' : 'Grades finished games now instead of on the next check'}</div></div><button type="button" class="cm-btn dim" data-act="run" data-which="parlay"${busy === 'parlay' ? ' disabled' : ''}>Refresh</button></div>
     </div>`);
@@ -824,7 +824,7 @@
   // On iPhone, web notifications only work from the Home Screen app.
   const HOWTO = 'Turn on Retirement League notifications so you hear when your leg hits and before legs lock: open the site in Safari, tap Share › Add to Home Screen, open it from your Home Screen, then tap You › Notifications › Turn on.';
   const howtoFor = name => `${name}, ${HOWTO.charAt(0).toLowerCase()}${HOWTO.slice(1)}\n${siteLink('./')}`;
-  const nudgeText = who => `Parlay legs lock ${etDay(ov.parlay.locksAt)} ET. Still need: ${list(who)}.\nPut yours in: ${siteLink('parlay-legs.html')}`;
+  const nudgeText = who => `Parlay legs lock ${etDay(ov.parlay.locksAt)} ET. Still need: ${list(who)}.\nPut yours in: ${siteLink('parlay-results.html')}`;
 
   // ---------- Managers (audit VIII #19) ----------
   // One list for what used to be three: sign-in, notifications, this week's
@@ -887,7 +887,7 @@
     const P = ov.parlay;
     return [
       ['Legs lock', P ? `Parlay legs lock ${etDay(P.locksAt)} ET. Put yours in on the Parlay tab.` : 'Parlay legs lock Thursday at 5 PM ET. Put yours in on the Parlay tab.'],
-      ['Payout', 'The parlay hit. The payout split is up on Parlay Results.'],
+      ['Payout', 'The parlay hit. The payout split is up on the Parlay page.'],
       ['Draft', ov.draft ? `The draft is ${draftText(ov.draft.at)} ET.` : 'The draft date is set. See you there.'],
       ['Custom', ''],
     ];
@@ -896,7 +896,7 @@
     const P = ov.parlay, miss = P && !shut(P) ? P.missing : [];
     const off = names.filter(n => !pushOn(n));
     return [
-      ['Legs lock', miss.length ? nudgeText(miss) : `Parlay legs lock Thursday at 5 PM ET. Put yours in: ${siteLink('parlay-legs.html')}`],
+      ['Legs lock', miss.length ? nudgeText(miss) : `Parlay legs lock Thursday at 5 PM ET. Put yours in: ${siteLink('parlay-results.html')}`],
       ['Turn on notifications', `${HOWTO}\n${siteLink('./')}${off.length ? `\n\n(${list(off)})` : ''}`],
       ['Custom', ''],
     ];
@@ -999,7 +999,7 @@
     }
     const P = ov.parlay, leg = legState(m.manager), on = pushOn(m.manager);
     const sent = m.sentAt || signedIn(m);
-    const legRow = leg ? `<div class="cm-line item${leg === 'miss' ? ' is-loss' : ''}"><div class="cm-main"><div class="cm-name">${leg === 'in' ? 'Leg is in' : 'No leg'} · Week ${P.week}</div><div class="cm-sub">${shut(P) ? 'Locked' : 'Locks ' + esc(etDay(P.locksAt))}</div></div><a class="cm-btn${leg === 'miss' ? ' solid' : ' dim'}" href="parlay-legs.html?for=${encodeURIComponent(m.manager)}">${leg === 'in' ? 'Change it' : 'Enter for them'}</a></div>` : '';
+    const legRow = leg ? `<div class="cm-line item${leg === 'miss' ? ' is-loss' : ''}"><div class="cm-main"><div class="cm-name">${leg === 'in' ? 'Leg is in' : 'No leg'} · Week ${P.week}</div><div class="cm-sub">${shut(P) ? 'Locked' : 'Locks ' + esc(etDay(P.locksAt))}</div></div><a class="cm-btn${leg === 'miss' ? ' solid' : ' dim'}" href="parlay-results.html?for=${encodeURIComponent(m.manager)}">${leg === 'in' ? 'Change it' : 'Enter for them'}</a></div>` : '';
     const pushRow = `<div class="cm-line item"><div class="cm-main"><div class="cm-name">Notifications ${on ? 'on' : 'off'}</div><div class="cm-sub">${on ? 'Gets leg results, reminders and finals' : 'Misses leg results, reminders and finals'}</div></div>
       ${on ? `<button type="button" class="cm-btn dim" data-act="mpush" data-who="${name}">Send a push</button>` : `<button type="button" class="cm-btn dim" data-act="howto" data-who="${name}">${copied === 'howto:' + m.manager ? 'Copied' : 'Text how-to'}</button>`}</div>`;
     const signRow = `<div class="cm-line item"><div class="cm-main"><div class="cm-name">Sign-in</div><div class="cm-sub">${signedIn(m) ? 'Signed in: ' + where(m) : m.sentAt ? 'Link sent ' + new Date(m.sentAt).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Not sent yet'}</div></div>
@@ -1077,7 +1077,7 @@
   // Two weeks of visits, a square per manager per day, with anyone away six
   // days or more called out; today's numbers; and pages by the names on the
   // tab bar, not their file names.
-  const PAGE_NAMES = { dashboard: 'Live', feed: 'Feed', 'parlay-results': 'Parlay Results', 'parlay-legs': 'Parlay Legs', 'parlay-entry': 'Parlay Legs (old link)',
+  const PAGE_NAMES = { dashboard: 'Live', feed: 'Feed', 'parlay-results': 'Parlay', 'parlay-legs': 'Parlay Legs (old link)', 'parlay-entry': 'Enter Picks (old link)',
     standings: 'Standings', history: 'History', franchise: 'Franchise', 'head-to-head': 'Head to Head', videos: 'League Videos', 'game-records': 'Game Records',
     'parlay-stats': 'Parlay Stats', column: 'The Column', overview: 'League History', 'draft-board': 'Draft Board', race: 'Playoff Race', moves: 'Trades & Waivers',
     'rule-changes': 'Rule Changes', wrapped: 'Season Wrapped', players: 'Players', 'hall-of-fame': 'Hall of Fame', roster: 'Your Roster', 'secret-santa': 'Secret Santa', commissioner: 'Commissioner' };

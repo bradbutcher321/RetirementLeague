@@ -43,7 +43,7 @@
   const NO_TAB = ['commissioner.html', 'you.html'];
   // The Parlay tab's three pages, one switch across the top of each (audit
   // X #6). They're siblings, so none of them gets a back button.
-  const PARLAY_PAGES = [['parlay-results.html', 'Results'], ['parlay-legs.html', 'Legs'], ['parlay-stats.html', 'Stats']];
+  const PARLAY_PAGES = [['parlay-results.html', 'Legs'], ['parlay-stats.html', 'Stats']];
   // Pages that keep their eyebrow instead of a back link: Secret Santa lights
   // the Live tab, which already goes back to Live.
   const NO_BACK = ['secret-santa.html'];
@@ -138,14 +138,16 @@
   }
 
   // ---------- The Parlay switch (audit X #6) ----------
-  // Results, Legs and Stats were three pages with no way between them (Stats
+  // The legs and the stats were pages with no way between them (Stats
   // lived under History). One outlined switch under the title of each; the
   // page's own tabs, if any, stay the solid ones below it.
   function parlaySwitch(file) {
     if (!PARLAY_PAGES.some(([f]) => f === file)) return;
     const hdr = document.querySelector('.wrap > header');
     if (!hdr || document.getElementById('pl-switch')) return;
-    hdr.insertAdjacentHTML('afterend', `<nav class="tabs outer pl-switch" id="pl-switch" aria-label="Parlay">${PARLAY_PAGES.map(([f, l]) =>
+    // The Legs page has a row for it, beside the week.
+    const row = document.getElementById('pl-bar');
+    (row || hdr).insertAdjacentHTML(row ? 'afterbegin' : 'afterend', `<nav class="tabs outer pl-switch" id="pl-switch" aria-label="Parlay">${PARLAY_PAGES.map(([f, l]) =>
       `<a class="tab${f === file ? ' on' : ''}" href="${f}"${f === file ? ' aria-current="page"' : ''}>${l}</a>`).join('')}</nav>`);
   }
 
