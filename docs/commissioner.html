@@ -311,6 +311,8 @@
 <script>
 (function () {
   const WORKER_URL = 'https://retirement-league-refresh-proxy.bradbutcher321.workers.dev';
+  // The iPhone app's server: the league's votes are there.
+  const APP_URL = 'https://retirement-league-app.bradbutcher321.workers.dev';
   // The same key Enter Picks kept the PIN under, so one entry still covers both.
   const PIN_KEY = 'rl-parlay-pin';
   const store = {
@@ -356,6 +358,7 @@
   let confirmPush = false;
   let videoSeason = 0;
   let screenData = {};     // whatever the open screen last loaded
+  let voteSure = 0;        // the passed vote whose Done is waiting on a second tap
   let busy = '';           // an action in flight, by name
   let nudge = false;       // the Nudge sheet is open (audit VIII #18)
   const nudgeOff = new Set();  // missing managers left out of this nudge
@@ -602,6 +605,7 @@
     const f = failing();
     if (f.length) rows.push(todo('hot', I.shield, f.length === 1 ? `${esc(f[0].name)} is failing` : `${f.length} site checks failing`, esc(f[0].detail), '<a class="cm-btn dim" href="#site">Open</a>'));
     if (ov.feedbackNew) rows.push(todo('warm', I.chat, `${plural(ov.feedbackNew, 'new note', 'new notes')} from managers`, 'Sent from You › Send feedback', '<a class="cm-btn dim" href="#feedback">Read</a>'));
+    for (const v of screenData.toSetUp || []) rows.push(todo('warm', I.check, `Passed for ${v.season}: ${esc(v.title)}`, 'Change it in ESPN if it’s a setting there, then tap Done.', `<button type="button" class="cm-btn${voteSure === v.id ? ' solid' : ''}" data-act="vote-done" data-id="${v.id}"${busy === 'vote-done' ? ' disabled' : ''}>${voteSure === v.id ? 'Tap to confirm' : 'Done'}</button>`));
     if (ov.unsigned.length) rows.push(todo('warm', I.key, `${plural(ov.unsigned.length, 'manager', 'managers')} not signed in`, esc(list(ov.unsigned)), '<a class="cm-btn dim" href="#managers">Send links</a>'));
     if (!rows.length) {
       rows.push(todo('ok', I.check, 'Nothing needs you right now', W && W.phase === 3 ? 'The bet is in and every leg grades on its own.' : ''));
@@ -1392,11 +1396,20 @@
   async function loadBoard() {
     try { const res = await fetch(WORKER_URL + '/legs', { cache: 'no-store', headers: authHeaders() }); if (res.ok) screenData.board = await res.json(); } catch { /* the stats stand in */ }
   }
+  // Votes that passed in the app and still have to be set up. Only for a
+  // signed-in commissioner: the app's server doesn't know the PIN.
+  async function votes(id) {
+    const res = await fetch(APP_URL + '/app/votes' + (id ? '/done' : ''), id ? { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ id }) } : { cache: 'no-store', headers: authHeaders() });
+    if (!res.ok) throw new Error("That didn't save. Try again.");
+    const d = await res.json();
+    screenData.toSetUp = d.runs ? d.items.filter(p => p.state === 'passed' && !p.setUp) : [];
+  }
   // The hub's card and pulse fill in as these come back.
   function hubExtras() {
     const again = () => { if (route() === 'hub') draw(); };
     loadStats().then(again);
     loadBoard().then(again);
+    if (access === 'session') votes().then(again).catch(err => console.error('Votes:', err));
     if (!screenData.activity) call('activity').then(d => { screenData.activity = d; again(); }).catch(() => {});
   }
   // Quietly, so the hub's health line is today's and not the morning's.
@@ -1456,6 +1469,12 @@
     const a = btn.dataset.act, d = btn.dataset;
     const m = people && people.managers.find(x => x.manager === d.who);
     if (a === 'send' && m) send(m);
+    else if (a === 'vote-done') {
+      const id = Number(d.id);
+      if (voteSure !== id) { voteSure = id; draw(); return; }
+      await act('vote-done', () => votes(id));
+      voteSure = 0; draw();
+    }
     else if (a === 'ask') { asking = d.who; draw(); }
     else if (a === 'no') { asking = ''; draw(); }
     else if (a === 'yes' && m) {

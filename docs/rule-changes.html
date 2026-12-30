@@ -93,6 +93,16 @@
   .manager-chip.added{ background: var(--win-tint); border-color: var(--win-line); color: var(--turf); }
   .manager-chip.removed{ background: var(--loss-tint); border-color: var(--loss-line); color: var(--loss); }
 
+  /* ---------- Passed votes ----------
+     What the league voted in for a season that hasn't loaded yet. */
+  .voted-card{ border-color: var(--lead-line); }
+  .voted{ padding: 14px 20px; overflow-wrap: anywhere; }
+  .voted + .voted{ border-top: 1px solid var(--line); }
+  .voted-title{ font-weight: 700; font-size: 1.05rem; line-height: 1.35; }
+  .voted-detail{ margin-top: 4px; white-space: pre-line; font-size: 0.92rem; }
+  .voted-tally{ color: var(--text-dim); font-size: var(--fs-detail); margin-top: 6px; }
+  .change-chip .voted-tally{ margin-top: 2px; }
+
   /* ---------- Timeline ----------
      Each year is its own glass panel sitting beside its dot on the rail,
      rather than bare chips floating on the page background -- same panel
@@ -129,6 +139,8 @@
         </div>
       </div>
     </header>
+
+    <div id="voted-container"></div>
 
     <section id="compare-section">
       <!-- A dropdown, not a sliding year track (site audit II #19): one
@@ -279,14 +291,41 @@
         <div class="timeline-dot"></div>
         <div class="glass">
           <div class="timeline-year">${entry.year}</div>
-          <div class="change-list">${entry.changes.map(changeChip).join('')}</div>
+          <div class="change-list">${entry.changes.map(changeChip).join('')}${entry.votes.map(v => `<div class="change-chip">${esc(v.title)}<div class="voted-tally">Voted in ${tally(v)}</div></div>`).join('')}</div>
         </div>
       </div>`;
   }
 
-  fetch('data/rule-changes.json', { cache: 'no-cache' })
-    .then(res => res.json())
-    .then(data => {
+  // "8–3", or "6–6, Jon's call" when the commissioner broke a tie.
+  const tally = v => `${v.yes}–${v.no}${v.decidedBy ? `, ${esc(v.decidedBy)}’s call` : ''}`;
+  function votedSection(year, votes) {
+    const day = ms => new Date(ms).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return `<section><h2>Passed for ${year}</h2><div class="glass voted-card">${votes.map(v => `
+      <div class="voted"><div class="voted-title">${esc(v.title)}</div>${v.detail ? `<div class="voted-detail">${esc(v.detail)}</div>` : ''}<div class="voted-tally">${tally(v)}, ${day(v.decided)}</div></div>`).join('')}</div></section>`;
+  }
+
+  // The league votes in the iPhone app, and its server says what passed. The
+  // rules still show if it can't be reached.
+  function loadVoted() {
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 4000);
+    return fetch('https://retirement-league-app.bradbutcher321.workers.dev/app/passed', { cache: 'no-store', signal: stop.signal })
+      .then(res => { if (!res.ok) throw new Error(res.status); return res.json(); })
+      .then(d => d.items)
+      .catch(err => { console.error('Passed votes:', err); return null; })
+      .finally(() => clearTimeout(timer));
+  }
+
+  Promise.all([fetch('data/rule-changes.json', { cache: 'no-cache' }).then(res => res.json()), loadVoted()])
+    .then(([data, votes]) => {
+      // A vote for a season that hasn't loaded yet goes on top. Once it has,
+      // it joins that year in the timeline.
+      const now = data.current.year, next = (votes || []).filter(v => v.season > now), old = (votes || []).filter(v => v.season <= now);
+      document.getElementById('voted-container').innerHTML = votes
+        ? [...new Set(next.map(v => v.season))].map(y => votedSection(y, next.filter(v => v.season === y))).join('')
+        : '<div class="empty-note">Couldn’t load the votes that have passed.</div>';
+      const years = [...new Set([...data.changes.map(c => c.year), ...old.map(v => v.season)])].sort((a, b) => a - b);
+      const timeline = years.map(year => ({ year, changes: (data.changes.find(c => c.year === year) || { changes: [] }).changes, votes: old.filter(v => v.season === year) }));
+
       setPageStatus(throughLabel(data.generated_at));
 
       // The selectable years are every documented snapshot plus "now",
@@ -317,10 +356,10 @@
       showYear(list.length - 1);
 
       const changesContainer = document.getElementById('changes-container');
-      if (!data.changes.length) {
+      if (!timeline.length) {
         changesContainer.innerHTML = '<div class="empty-note">No changes recorded yet.</div>';
       } else {
-        changesContainer.innerHTML = `<div class="timeline">${data.changes.map(timelineItem).join('')}</div>`;
+        changesContainer.innerHTML = `<div class="timeline">${timeline.map(timelineItem).join('')}</div>`;
       }
       riseIn([...selectedContainer.children, ...changesContainer.querySelectorAll('.timeline-item')]);
     })
