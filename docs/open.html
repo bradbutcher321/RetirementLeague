@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<meta name="robots" content="noindex">
+<title>Retirement League</title>
+<link rel="icon" href="icons/icon-192.png">
+<!-- A link shared from the iPhone app lands here (open.html#matchup/3) and is handed on to the app.
+     Stands alone on purpose: no nav, no shared scripts, nothing to stamp. -->
+<style>
+  html,body{height:100%;margin:0;background:#050505;color:#F5F5F3;font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif;-webkit-font-smoothing:antialiased}
+  main{min-height:100%;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:32px 24px calc(32px + env(safe-area-inset-bottom));text-align:center;
+    background:radial-gradient(120% 60% at 80% -10%,rgba(212,180,106,.28),rgba(212,180,106,0) 70%)}
+  .rl{width:72px;height:72px;border-radius:36px;background:#D4B46A;color:#0A0A08;font:900 38px/72px "Arial Narrow",Impact,sans-serif;letter-spacing:.02em}
+  h1{margin:0;font:800 34px/1.1 "Arial Narrow",Impact,sans-serif;letter-spacing:.01em}
+  p{margin:0;color:#C9C9C6;max-width:30ch}
+  a.go{display:flex;align-items:center;justify-content:center;min-height:56px;padding:0 30px;border-radius:28px;background:#D4B46A;color:#0A0A08;font-weight:700;text-decoration:none}
+  a.site{display:inline-flex;align-items:center;min-height:44px;color:#D4B46A;font-weight:600;text-decoration:none}
+  a:focus-visible{outline:2px solid #F5F5F3;outline-offset:3px}
+</style>
+</head>
+<body>
+<main>
+  <div class="rl" aria-hidden="true">RL</div>
+  <h1 id="what">Open in the app</h1>
+  <p>This link is for the Retirement League iPhone app.</p>
+  <a class="go" id="go" href="retirementleague://">Open the app</a>
+  <a class="site" id="site" href="index.html">See it on the website instead</a>
+</main>
+<script>
+(function () {
+  // Only a plain path is passed on: letters, digits and the few marks a route uses.
+  var path = decodeURIComponent(location.hash.slice(1)).replace(/^\/+/, '');
+  if (!/^[A-Za-z0-9\/_\-?=&.%]*$/.test(path)) path = '';
+  var app = 'retirementleague://' + path, first = path.split(/[\/?]/)[0];
+  var pages = { matchup: ['index.html', 'This matchup'], parlay: ['parlay-results.html', 'This week\u2019s parlay'], h2h: ['head-to-head.html', 'Head to Head'], records: ['game-records.html', 'Game Records'], wrapped: ['wrapped.html', 'Wrapped'], standings: ['standings.html', 'Standings'], feed: ['feed.html', 'The Feed'], player: ['players.html', 'This player'], manager: ['franchise.html', 'This manager'] };
+  var hit = pages[first];
+  document.getElementById('go').href = app;
+  if (hit) { document.getElementById('site').href = hit[0]; document.getElementById('what').textContent = hit[1]; }
+  // iPhone asks "Open in Retirement League?" when the app is installed, and does nothing when it isn't.
+  if (/iPhone|iPad|iPod/.test(navigator.userAgent)) setTimeout(function () { location.href = app; }, 250);
+})();
+</script>
+</body>
+</html>
