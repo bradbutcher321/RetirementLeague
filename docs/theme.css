@@ -120,17 +120,17 @@ html{ -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 ::-webkit-scrollbar{ width: 11px; height: 11px; }
 ::-webkit-scrollbar-track{ background: transparent; }
 ::-webkit-scrollbar-thumb{
-  background: rgba(255,255,255,0.18);
+  background: rgba(255,255,255,0.10);
   border-radius: 999px;
   /* Transparent border + content-box clip insets the thumb inside the
      gutter, so it reads as a floating pill rather than a filled channel. */
   border: 3px solid transparent;
   background-clip: content-box;
 }
-::-webkit-scrollbar-thumb:hover{ background: rgba(255,255,255,0.3); background-clip: content-box; }
+::-webkit-scrollbar-thumb:hover{ background: rgba(255,255,255,0.18); background-clip: content-box; }
 ::-webkit-scrollbar-corner{ background: transparent; }
 @supports not selector(::-webkit-scrollbar){
-  *{ scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.22) transparent; }
+  *{ scrollbar-width: thin; scrollbar-color: rgba(255,255,255,0.12) transparent; }
 }
 
 /* Flat, not a positioned glow. An earlier version washed gold/green radial
