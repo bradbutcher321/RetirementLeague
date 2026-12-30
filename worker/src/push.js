@@ -135,6 +135,14 @@ export async function recent(request, env) {
   return { status: 200, body: { alerts: results.map((r) => ({ k: r.k, ts: r.ts, pref: r.pref, title: r.title, body: r.body, url: r.url, replaces: r.repl, about: r.about })) } };
 }
 
+/** The same alert for phones with the iPhone app, through the app's own server
+ * (its src/push.js, which knows those phones and what each one wants). The
+ * website's alerts go out whether or not it answers. */
+const tellApp = async (env, call, ...args) => {
+  if (!env.APP) return null;
+  try { return await env.APP[call](...args); } catch (err) { console.error("App notifications failed:", err && err.stack || err); return null; }
+};
+
 /** Sends, and forgets a subscription the push service says is gone. */
 async function deliver(env, sub, message) {
   const status = await sendPush(env, sub, { ...message, url: SITE + (message.url || "") }).catch((err) => { console.error("Push send failed:", err && err.stack || err); return 0; });
@@ -515,8 +523,7 @@ export async function checkPushEvents(env, dashboard) {
 /** Delivers each new event to the subscribers it's for. */
 async function sendFresh(env, fresh) {
   const { results: subs } = await env.DB.prepare("SELECT * FROM push_subs").all();
-  if (!subs.length) return;
-  const sends = [];
+  const sends = [tellApp(env, "events", fresh)];
   // A rival game's result replaces the plain "matchup is final" for anyone
   // with Rivals on, so they get one message about it, not two.
   const replaced = new Set(fresh.filter((e) => e.replaces).map((e) => e.replaces));
@@ -609,13 +616,14 @@ export async function broadcast(env, message, to = null) {
   // `to`: one manager, a list of managers, or null for everyone.
   const want = to == null ? null : new Set((Array.isArray(to) ? to : [to]).map((n) => String(n).toLowerCase()));
   const subs = want ? results.filter((s) => want.has((s.me || "").toLowerCase())) : results;
-  const codes = await Promise.all(subs.map((s) => deliver(env, s, { ...message, tag: message.tag || "commissioner" })));
-  return { devices: subs.length, sent: codes.filter((c) => c >= 200 && c < 300).length, gone: codes.filter((c) => c === 404 || c === 410).length };
+  const [app, ...codes] = await Promise.all([tellApp(env, "message", message, want && [...want]), ...subs.map((s) => deliver(env, s, { ...message, tag: message.tag || "commissioner" }))]);
+  return { devices: subs.length + (app ? app.devices : 0), sent: codes.filter((c) => c >= 200 && c < 300).length + (app ? app.sent : 0), gone: codes.filter((c) => c === 404 || c === 410).length };
 }
 
-/** Who has the app's notifications on: [{ me, devices, health }] by manager. */
+/** Who has notifications on, website or iPhone app: [{ me, devices, health }] by manager. */
 export async function subscriberSummary(env) {
-  const { results } = await env.DB.prepare("SELECT me, prefs FROM push_subs").all();
+  const [{ results: subs }, app] = await Promise.all([env.DB.prepare("SELECT me, prefs FROM push_subs").all(), tellApp(env, "managers")]);
+  const results = [...subs, ...(app || []).map((me) => ({ me }))];
   const by = new Map();
   for (const r of results) {
     const key = r.me || "";

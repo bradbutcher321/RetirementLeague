@@ -121,3 +121,11 @@ database_id = "a8caf66c-650a-4e93-af94-a909c32f0808"
 binding = "PARLAY_DB"
 database_name = "retirement-league-parlay"
 database_id = "32836608-69e2-4cae-87f6-78c89e99a66f"
+
+# The iPhone app's own server (the RetirementLeagueApp repo). src/push.js hands
+# it every alert so phones with the app get them too. It has to be deployed
+# before this one the first time.
+[[services]]
+binding = "APP"
+service = "retirement-league-app"
+entrypoint = "Notify"
