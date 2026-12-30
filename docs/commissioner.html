@@ -79,6 +79,7 @@
   /* A row with buttons on its right (sign-ins, confirmations). */
   .cm-line{ display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 58px; padding: 8px 10px 8px 12px; min-width: 0; }
   .cm-btns{ display: flex; gap: 6px; flex: none; }
+  @media (max-width: 700px){ .lo-line{ flex-wrap: wrap; } .lo-line .cm-main{ flex-basis: 100%; } }
   .cm-wrap{ display: flex; gap: 8px; flex-wrap: wrap; margin-top: 16px; }
   /* 36px drawn, 44px to tap. */
   .cm-btn{ position: relative; height: 36px; padding: 0 15px; border-radius: 999px; border: 1px solid var(--lead-line); background: transparent; color: var(--gold); font: 700 var(--fs-small) var(--body); white-space: nowrap; cursor: pointer; flex: none; text-decoration: none; display: inline-flex; align-items: center; }
@@ -1165,22 +1166,44 @@
   // ---------- League Lore desk (audit X #18) ----------
   // The easter eggs Live rolls 1 time in 10, saved on the Worker so a new
   // one needs no code change, and one line to pin to Live for a few days.
-  const stripTags = h => String(h).replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&ldquo;|&rdquo;/g, '"').replace(/&mdash;/g, '—').replace(/&amp;/g, '&');
+  const stripTags = h => String(h).replace(/<br\s*\/?>|<span[^>]*>/gi, ' ').replace(/<[^>]+>/g, '').replace(/&ldquo;|&rdquo;/g, '"').replace(/&mdash;/g, '—').replace(/&amp;/g, '&');
   const loreNow = () => { const L = screenData.lore; return { eggs: L && L.eggs ? L.eggs : LORE_EGGS.map(t => ({ t, on: true })), pin: L ? L.pin : null }; };
+  // A saved line is HTML; the text box shows it plain. **Stars** are bold, and
+  // a line after the first that starts with a dash or a star is the small one.
+  // The app's lib/lore.ts does the same, so a line reads alike in both.
+  const loreText = h => {
+    const box = document.createElement('textarea');
+    box.innerHTML = String(h).replace(/<br\s*\/?>|<span[^>]*>/gi, '\n').replace(/<\/?b>/gi, '**').replace(/<[^>]+>/g, '');
+    return box.value;
+  };
+  const loreHtml = t => t.trim().split(/\s*\n\s*/).map((l, i) => {
+    const h = l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\*\*(.+?)\*\*(?!\*)/g, '<b>$1</b>');
+    if (i && /^[—–-]/.test(l)) return `<span class="stat-moment-attrib">${h.replace(/^[—–-]+\s*/, '— ')}</span>`;
+    if (i && /^\*(?!\*)/.test(l)) return `<span class="stat-moment-fine">${h}</span>`;
+    return (i ? '<br>' : '') + h;
+  }).join('');
+  // The Worker cuts a saved line at 400 characters, tags included.
+  const loreFits = h => { if (h.length <= 400) return true; toast('Too long. Trim it a little.'); return false; };
+  // The line being edited, by its saved text; a new box id each time so one
+  // line's draft never lands in another's box.
+  let loreEdit = null, loreBox = 0;
   function viewLore() {
     if (screenData.lore === undefined) return { title: 'League Lore', html: panel('Easter eggs', loading) };
     const { eggs, pin } = loreNow();
     const on = eggs.filter(e => e.on).length;
-    const rows = eggs.map((e, i) => `<div class="cm-line item${e.on ? '' : ' cm-off'}"><div class="cm-main"><div class="cm-name" style="font-weight:500">${esc(stripTags(e.t))}</div>${pin && pin.t === e.t ? `<div class="cm-sub" style="color:var(--gold)">Pinned on Live${pin.until ? ' through ' + esc(pin.until) : ''}</div>` : ''}</div>
-      <div class="cm-btns"><button type="button" class="cm-btn${pin && pin.t === e.t ? ' solid' : ''}" data-act="lore-pin" data-i="${i}"${busy ? ' disabled' : ''}>${pin && pin.t === e.t ? 'Unpin' : 'Pin'}</button><button type="button" class="cm-btn dim" data-act="lore-on" data-i="${i}"${busy ? ' disabled' : ''}>${e.on ? 'Off' : 'On'}</button></div></div>`).join('');
+    const rows = eggs.map((e, i) => e.t === loreEdit ? `<div class="item" style="padding:12px"><textarea class="cm-in" id="lo-edit-${loreBox}" data-keep maxlength="300" aria-label="Edit this line">${esc(loreText(e.t))}</textarea>
+      <p class="cm-fine">**Two stars** around words make them bold. A second line starting with — or * shows small.</p>
+      <div class="cm-wrap"><button type="button" class="cm-btn solid" data-act="lore-save" data-i="${i}"${busy ? ' disabled' : ''}>Save</button><button type="button" class="cm-btn dim" data-act="lore-edit-no"${busy ? ' disabled' : ''}>Cancel</button></div></div>` : `<div class="cm-line lo-line item${e.on ? '' : ' cm-off'}"><div class="cm-main"><div class="cm-name" style="font-weight:500">${esc(stripTags(e.t))}</div>${pin && pin.t === e.t ? `<div class="cm-sub" style="color:var(--gold)">Pinned on Live${pin.until ? ' through ' + esc(pin.until) : ''}</div>` : ''}</div>
+      <div class="cm-btns"><button type="button" class="cm-btn dim" data-act="lore-edit" data-i="${i}"${busy ? ' disabled' : ''}>Edit</button><button type="button" class="cm-btn${pin && pin.t === e.t ? ' solid' : ''}" data-act="lore-pin" data-i="${i}"${busy ? ' disabled' : ''}>${pin && pin.t === e.t ? 'Unpin' : 'Pin'}</button><button type="button" class="cm-btn dim" data-act="lore-on" data-i="${i}"${busy ? ' disabled' : ''}>${e.on ? 'Off' : 'On'}</button></div></div>`).join('');
     const add = `<label class="cm-field"><span>New easter egg</span><textarea class="cm-in" id="lo-new" data-keep maxlength="300" placeholder="Something only the league gets">${esc(drafts['lo-new'] || '')}</textarea></label>
       <div class="cm-wrap"><button type="button" class="cm-btn solid" data-act="lore-add"${busy ? ' disabled' : ''}>Add</button><button type="button" class="cm-btn dim" data-act="lore-pin-new"${busy ? ' disabled' : ''}>Add and pin it</button></div>`;
     return { title: 'League Lore', right: `<span class="cm-count">${on} on</span>`, html: `<div class="cm-split">${panel('Easter eggs', `<div class="cm-rows">${rows}</div>`, '', 'Live shows one of these instead of a fact 1 time in 10. A pinned one shows every time until the day it ends.')}${panel('Add one', add)}</div>` };
   }
-  async function loreSave(eggs, pin, msg) {
+  async function loreSave(eggs, pin, msg, after) {
     await act('lore', async () => {
       await call('lore_set', { eggs, pin });
       screenData.lore = { eggs, pin };
+      if (after) after();
       toast(msg);
     });
   }
@@ -1625,10 +1648,27 @@
       const pinned = L.pin && L.pin.t === e.t;
       await loreSave(L.eggs, pinned ? null : { t: e.t, until: nextDow(1) }, pinned ? 'Unpinned' : `Pinned through ${nextDow(1)}`);
     }
+    else if (a === 'lore-edit') {
+      loreEdit = loreNow().eggs[Number(d.i)].t; loreBox++;
+      draw();
+      const box = $('lo-edit-' + loreBox);
+      box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+    }
+    else if (a === 'lore-edit-no') { loreEdit = null; draw(); }
+    else if (a === 'lore-save') {
+      const L = loreNow(), i = Number(d.i), was = L.eggs[i].t, box = $('lo-edit-' + loreBox), typed = box.value.trim();
+      if (!typed) { box.focus(); return; }
+      if (typed === loreText(was).trim()) { loreEdit = null; draw(); return; }
+      const t = loreHtml(typed);
+      if (!loreFits(t)) return;
+      // A pinned line stays pinned, with its new words.
+      await loreSave(L.eggs.map((e, k) => (k === i ? { ...e, t } : e)), L.pin && L.pin.t === was ? { ...L.pin, t } : L.pin, 'Saved', () => { loreEdit = null; });
+    }
     else if (a === 'lore-add' || a === 'lore-pin-new') {
       const t = ($('lo-new').value || '').trim();
       if (!t) { $('lo-new').focus(); return; }
-      const L = loreNow(), egg = { t: esc(t), on: true };
+      const L = loreNow(), egg = { t: loreHtml(t), on: true };
+      if (!loreFits(egg.t)) return;
       await loreSave([egg, ...L.eggs], a === 'lore-pin-new' ? { t: egg.t, until: nextDow(1) } : L.pin, a === 'lore-pin-new' ? `Added and pinned through ${nextDow(1)}` : 'Added');
       delete drafts['lo-new'];
     }
