@@ -33,7 +33,7 @@
 (function () {
   // Only a plain path is passed on: letters, digits and the few marks a route uses.
   // Left as it was sent: decoding "Joe%20G" made a space, and the check below then threw the whole path away.
-  var path = location.hash.slice(1).replace(/^\/+/, '');
+  var path = location.hash.slice(1).replace(/^\/+/, '').replace(/%25/g, '%');
   if (!/^[A-Za-z0-9\/_\-?=&.%~!*'()]*$/.test(path)) path = '';
   var app = 'retirementleague://' + path, first = path.split(/[\/?]/)[0];
   var pages = { matchup: ['index.html', 'This matchup'], parlay: ['parlay-results.html', 'This week\u2019s parlay'], h2h: ['head-to-head.html', 'Head to Head'], records: ['game-records.html', 'Game Records'], wrapped: ['wrapped.html', 'Wrapped'], standings: ['standings.html', 'Standings'], feed: ['feed.html', 'The Feed'], player: ['players.html', 'This player'], manager: ['franchise.html', 'This manager'], 'league-history': ['overview.html', 'League History'], draft: ['draft-board.html', 'Draft Board'] };
