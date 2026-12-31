@@ -289,6 +289,23 @@ function buildStarters(entries, gameStateByProTeam, seasonAverages) {
     .map((e) => buildPlayerCard(e, gameStateByProTeam, seasonAverages));
 }
 
+const BENCH_ORDER = ["QB", "RB", "WR", "TE", "K", "D/ST"];
+/** The bench (not injured reserve), for the app's matchup page. Lean next to
+ * a starter's card: nothing about season averages, which only Median Watch
+ * reads, but his position, since "BE" doesn't say it. */
+export function buildBench(entries, gameStateByProTeam) {
+  return entries
+    .filter((e) => e.lineupSlotId === 20)
+    .map((e) => {
+      const player = e.playerPoolEntry?.player || e.player || {};
+      const pos = DEFAULT_POSITION_MAP[player.defaultPositionId] || "";
+      const { seasonAvg, gamesPlayed, avgPoints, avgSource, ...card } = buildPlayerCard(e, gameStateByProTeam, new Map());
+      const actual = (player.stats || []).find((s) => s.statSourceId === 0);
+      return { ...card, slot: "BE", pos, statLine: actual ? formatStatLine(pos, actual.stats) : "" };
+    })
+    .sort((a, b) => BENCH_ORDER.indexOf(a.pos) - BENCH_ORDER.indexOf(b.pos));
+}
+
 function median(values) {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -691,6 +708,8 @@ export async function buildDashboard(env, previous = null, opts = {}) {
       homeBest: home.best,
       awayPlayers: away.starters,
       homePlayers: home.starters,
+      awayBench: buildBench(away.entries, gameStateByProTeam),
+      homeBench: buildBench(home.entries, gameStateByProTeam),
     });
   }
 
