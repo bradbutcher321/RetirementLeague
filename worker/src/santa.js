@@ -47,7 +47,7 @@
  * POST /santa/vote           { cat, pick }  a Shirty vote (pick = whose shirt, by giftee; null clears)
  * GET  /santa/hof            every year's loop, haul and Shirty winners (public)
  * GET  /santa/unwrap.ics     Unwrap night as a calendar file
- * POST /santa/admin          commissioners: { action: "dates" | "ship" | "draw" | "start" | "unmask" | "remind" | "shirty", ... }
+ * POST /santa/admin          commissioners: { action: "dates" | "ship" | "draw" | "start" | "host" | "unmask" | "remind" | "rsvp" | "shirty", ... }
  *
  * Tables are in schema.sql (analytics D1): santa_cards, santa_people,
  * santa_room, santa_events, santa_gifts, santa_msgs, santa_photos, santa_votes.
@@ -762,6 +762,24 @@ async function wallPost(request, env) {
 // set.host.step counts beats; at 3 x the loop's length the whole loop is
 // unmasked for good.
 const fitKey = (n) => `fit:${YEAR}:${n}`;
+/** Unwrap night's own pushes, as the host moves it along. Everyone, the moment
+ * it starts. Then whoever is up next, one gift ahead: sent as the pick that
+ * names them goes up on every screen and not a step sooner, because "you're up
+ * next" tells the person getting it who had them. Each goes once; calling the
+ * night off clears that, so a real start after a false one is heard. */
+async function hostPushes(env, chain, step, starting, now = Date.now()) {
+  if (!env.VAPID_PRIVATE_JWK) return;
+  const to = (n, title, body, tag) => broadcast(env, { title, body, url: "secret-santa.html", tag }, n);
+  if (starting && (await once(env, `santa:live:${YEAR}`, now))) {
+    // Who's first is on every screen from the start.
+    await Promise.allSettled([to(chain.slice(1), "Unwrap night is starting", "Follow along on your phone.", "santa-live"), to(chain[0], "Unwrap night is starting", "You're up first. Get the shirt you're giving.", "santa-live")]);
+  }
+  const { n, link, beat } = hostAt({ host: { step } }, chain), next = link + 1;
+  if (beat >= 1 && next < n && (await once(env, `santa:next:${YEAR}:${next}`, now))) {
+    await to(chain[next], "You're up next", "Open your shirt, then it's your turn to give one.", "santa-next").catch(() => {});
+  }
+}
+const forgetHostPushes = (env) => env.DB.prepare("DELETE FROM push_sent WHERE k = ?1 OR k LIKE ?2").bind(`santa:live:${YEAR}`, `santa:next:${YEAR}:%`).run().catch(() => {});
 async function rateTallies(env, chain) {
   const { results } = await env.DB.prepare("SELECT emoji FROM santa_events WHERE kind = 'rate'").all().catch(() => ({ results: [] }));
   const out = {};
@@ -1009,7 +1027,7 @@ async function admin(request, env, ctx) {
       if (!start || now < start.at) return fail(403, "not_started");
       if (set.unmasked) return fail(403, "unmasked");
       const draw = await getSetting(env, "santa_draw");
-      if (body.on === false) { await setSetting(env, "santa", { ...set, host: null }); await logAction(env, me.manager, "santa", "Secret Santa: called off the hosted Unwrap night"); return { status: 200, body: { ok: true, host: null } }; }
+      if (body.on === false) { await setSetting(env, "santa", { ...set, host: null }); await forgetHostPushes(env); await logAction(env, me.manager, "santa", "Secret Santa: called off the hosted Unwrap night"); return { status: 200, body: { ok: true, host: null } }; }
       const max = 3 * draw.chain.length, step = Math.max(0, Math.min(max, Number.isInteger(body.step) ? body.step : 0));
       if (!set.host) await logAction(env, me.manager, "santa", "Secret Santa: started the hosted Unwrap night");
       if (step >= max) {
@@ -1019,6 +1037,7 @@ async function admin(request, env, ctx) {
         return { status: 200, body: { ok: true, done: true } };
       }
       await setSetting(env, "santa", { ...set, host: { step, by: me.manager } });
+      if (ctx) ctx.waitUntil(hostPushes(env, draw.chain, step, !set.host).catch((e) => console.error("Unwrap night push failed:", e)));
       return { status: 200, body: { ok: true, step } };
     }
     case "rehearsal_reset": {
@@ -1050,6 +1069,22 @@ async function admin(request, env, ctx) {
       await saveHof(env);
       await logAction(env, me.manager, "santa", body.open ? `Secret Santa: reopened the ${c.label} vote` : `Secret Santa: sealed the ${c.label} envelope`);
       return { status: 200, body: { ok: true, result: shirtys[c.key] || null } };
+    }
+    case "rsvp": {
+      // Asks only whoever hasn't said whether they're coming to Unwrap night. Once an hour at most.
+      const draw = await getSetting(env, "santa_draw");
+      if (!draw) return fail(400, "no_draw");
+      if (!set.eventAt || set.unmasked || set.host) return fail(403, "not_now");
+      const { results } = await env.DB.prepare("SELECT voter FROM santa_votes WHERE cat = 'rsvp'").all();
+      const said = new Set(results.map((r) => r.voter)), who = draw.chain.filter((n) => !said.has(n)).sort();
+      if (!who.length) return fail(409, "all_answered");
+      if (await env.COOLDOWN_KV.get("santa:rsvp-ask")) return fail(429, "asked_already");
+      await env.COOLDOWN_KV.put("santa:rsvp-ask", "1", { expirationTtl: 3600 });
+      const at = new Date(set.eventAt), on = at.toLocaleDateString("en-US", { weekday: "long", timeZone: "America/New_York" }), when = at.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
+      await broadcast(env, { title: "Are you coming to Unwrap night?", body: `${on}, ${when}${set.place ? ` at ${set.place}` : ""}. Say you're in, or that you can't make it.`, url: "secret-santa.html", tag: "santa-rsvp" }, who);
+      const reached = new Set((await subscriberSummary(env).catch(() => [])).map((x) => String(x.me || "").toLowerCase()));
+      await logAction(env, me.manager, "santa", `Secret Santa: asked ${nameList(who)} whether they're coming`);
+      return { status: 200, body: { ok: true, asked: who, unreached: who.filter((n) => !reached.has(n.toLowerCase())) } };
     }
     case "remind": {
       const draw = await getSetting(env, "santa_draw");

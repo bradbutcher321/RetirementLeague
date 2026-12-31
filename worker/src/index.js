@@ -69,7 +69,7 @@ import { recordHit } from "./analytics.js";
 import { checkSacko, publish as publishParlay, tick as parlayTick, tickDue as parlayTickDue, withLive } from "./parlayData.js";
 import { enterParlay, getParlayWeek } from "./parlayEntry.js";
 import { getMedianHistory, recordMedianSnapshot } from "./medianHistory.js";
-import { checkLegReminders, checkPushEvents, recent, subscribe, unsubscribe } from "./push.js";
+import { checkBigPlays, checkLegReminders, checkPushEvents, checkWrapped, recent, subscribe, unsubscribe } from "./push.js";
 import { getPlayerLog } from "./playerLog.js";
 import { getDraft } from "./draft.js";
 import { feedBoard, getFeed, recordScoreEvents } from "./scoreFeed.js";
@@ -127,6 +127,11 @@ async function writeCache(env, now, data, previous) {
   if (kvDue) await env.COOLDOWN_KV.put(CACHE_KEY, JSON.stringify({ fetchedAt: now, data }));
 }
 
+/** The Feed's new rows, then the big ones to the iPhone app. */
+async function saveFeed(env, previous, dashboard) {
+  try { if (await recordScoreEvents(env, previous, dashboard)) await checkBigPlays(env, dashboard); } catch (err) { console.error("Feed write failed:", err); }
+}
+
 /** The live dashboard: the cached build if it's under COOLDOWN_SECONDS old
  * (unless `force`), otherwise a fresh one, cached, with the Feed's score
  * changes saved after the response. A failed build falls back to the
@@ -137,7 +142,8 @@ async function liveDashboard(env, ctx, entry, force) {
   try {
     const dashboard = await buildDashboard(env, entry?.data);
     await writeCache(env, now, dashboard, entry);
-    ctx.waitUntil(recordScoreEvents(env, entry?.data, dashboard).catch((err) => console.error("Feed write failed:", err)));
+    ctx.waitUntil(saveFeed(env, entry?.data, dashboard));
+    ctx.waitUntil(checkWrapped(env, dashboard).catch((err) => console.error("Wrapped check failed:", err)));
     return { data: dashboard, cacheHit: false };
   } catch (err) {
     if (entry) return { data: entry.data, cacheHit: true, error: String(err) };
@@ -384,12 +390,13 @@ export default {
         if (!entry || now - entry.fetchedAt >= COOLDOWN_SECONDS) {
           dashboard = await buildDashboard(env, entry?.data);
           await writeCache(env, now, dashboard, entry);
-          feed = recordScoreEvents(env, entry?.data, dashboard).catch((err) => console.error("Feed write failed:", err));
+          feed = saveFeed(env, entry?.data, dashboard);
         }
         const [snap, push, legs] = await Promise.allSettled([
           tenth ? recordMedianSnapshot(env, dashboard) : null,
           checkPushEvents(env, dashboard),
           checkLegReminders(env),
+          checkWrapped(env, dashboard).catch((err) => console.error("Wrapped check failed:", err)),
           // Thursday 5 PM: the final Hard Rock odds check on the week's legs (legs.js).
           autoLock(env, at).catch((err) => console.error("Auto lock failed:", err && err.stack || err)),
           checkSantaReminder(env),

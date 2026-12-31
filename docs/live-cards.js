@@ -54,12 +54,13 @@
     }).catch(() => {});
   })();
 
-  // Secret Santa teaser on the Live dashboard. Gone after Dec 31; a tap opens
-  // the sign-up page.
+  // Secret Santa teaser on the Live dashboard. It stays through Unwrap night
+  // and the voting after it: gone two weeks after the unmasking, and by Feb 1
+  // whatever happens. A tap opens the Secret Santa page.
   (function () {
     const sec = document.getElementById('santa-section');
     if (!sec) return;
-    if (new Date() >= new Date(2027, 0, 1)) { sec.remove(); return; }
+    if (new Date() >= new Date(2027, 1, 1)) { sec.remove(); return; }
     const tk = document.getElementById('santa-tk');
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -83,7 +84,7 @@
       if (now < OPENS) return 'before';
       if (now < CLOSES) return 'open';
       if (now < REVEAL) return now.getDate() === 13 ? 'tonight' : 'closed';
-      return now - REVEAL < 3 * 3600 * 1000 ? 'room' : 'drawn';
+      return now - REVEAL < 3 * 3600 * 1000 ? 'room' : now >= new Date(2027, 0, 1) ? 'unwrap' : 'drawn';
     };
     const elH = document.getElementById('santa-h');
     const leftSlot = sec.querySelector('.santa-slot.l');
@@ -95,7 +96,7 @@
       if (elH.scrollWidth > room) elH.classList.add('two');
     }
     function setWords() {
-      elH.innerHTML = PREVIEW[urlParam('santa')] || { before: 'Sign-ups open <b>Nov 1</b>', open: 'Sign up by <b>Nov 12</b>', closed: 'Reveal night <b>Nov 13</b>', tonight: 'Tonight at <b>9:00 PM</b>', room: 'The Room is <b>open</b>', drawn: PREVIEW.drawn }[phase()];
+      elH.innerHTML = PREVIEW[urlParam('santa')] || { before: 'Sign-ups open <b>Nov 1</b>', open: 'Sign up by <b>Nov 12</b>', closed: 'Reveal night <b>Nov 13</b>', tonight: 'Tonight at <b>9:00 PM</b>', room: 'The Room is <b>open</b>', drawn: PREVIEW.drawn, unwrap: 'Unwrap <b>night</b>' }[phase()];
       fitWords();
     }
     // After the Room, the card carries your own status: your envelope, the next step for your
@@ -127,6 +128,7 @@
       ][at];
     }
     function applyMine(c) {
+      if (c && c.over && Date.now() - c.over > 14 * 864e5) { sec.remove(); return; }
       mine = c && c.h ? c : null;
       if (mine) { elH.innerHTML = mine.h; elS.textContent = mine.s; fitWords(); }
     }
@@ -138,7 +140,7 @@
       if (c && c.me === a.manager) { applyMine(c); if (Date.now() - c.at < 5 * 60 * 1000) return; }
       try {
         const d = await fetch(WORKER_URL + '/santa', { headers: { Authorization: 'Bearer ' + a.token }, cache: 'no-store' }).then(r => r.json());
-        const w = cardWords(d), next = { me: a.manager, at: Date.now(), h: w ? w[0] : '', s: w ? w[1] : '', mail: !!(w && w[2]) };
+        const w = cardWords(d), next = { me: a.manager, at: Date.now(), h: w ? w[0] : '', s: w ? w[1] : '', mail: !!(w && w[2]), over: d.unmasked || null };
         try { localStorage.setItem(CARD, JSON.stringify(next)); } catch (e) {}
         applyMine(next);
       } catch (e) {}
