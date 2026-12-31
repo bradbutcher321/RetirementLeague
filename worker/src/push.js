@@ -12,7 +12,8 @@
  * checkPushEvents() runs from the cron (index.js scheduled()) on the same
  * dashboard build as the median snapshot, and sends:
  *   final   your matchup is over (every starter on both sides has played)
- *   median  you're locked above the median (Median Watch's own rule)
+ *   median  you're locked above the median (Median Watch's own rule; never
+ *          in the playoffs, which have no median game)
  *   lineup  a starter of yours is on bye, ruled out, or questionable with a
  *          0 projection, Thursday morning until the last kickoff (site audit
  *          III #6, the Lineup Check box on the dashboard); one message per
@@ -206,6 +207,7 @@ export function currentEvents(year, dashboard, parlay, book, rivals, now = new D
   const done = (t) => !(t.remaining || 0) && !(t.inPlay || 0);
   const scored = teams.some((t) => (t.current || 0) > 0);
   const weekOver = known && scored && teams.every(done);
+  const playoffs = Boolean(dashboard.regularSeasonWeeks) && week > dashboard.regularSeasonWeeks;
 
   if (known && scored) {
     for (const m of dashboard.matchups || []) {
@@ -330,9 +332,10 @@ export function currentEvents(year, dashboard, parlay, book, rivals, now = new D
   }
 
   // Median Watch's lock: at least half the league is finished and below
-  // your current score, so nobody left can pass you. Not sent once the
+  // your current score, so nobody left can pass you. Regular season only:
+  // the playoffs have no median game. Not sent once the
   // whole week is over, when Week in Review says it instead.
-  if (known && !weekOver) {
+  if (known && !weekOver && !playoffs) {
     const half = Math.floor(teams.length / 2);
     const finished = teams.filter(done).map((t) => t.current || 0).sort((a, b) => a - b);
     if (finished.length >= half && half > 0) {
@@ -404,15 +407,17 @@ export function currentEvents(year, dashboard, parlay, book, rivals, now = new D
   }
 
   if (weekOver) {
-    const ranked = teams.slice().sort((a, b) => (b.current || 0) - (a.current || 0));
-    const top = ranked[0], low = ranked[ranked.length - 1];
+    // Everyone tied is named. The weekly Sacko is a regular-season thing: in
+    // the playoffs it would name someone who isn't in the Sacko game.
+    const at = (v) => teams.filter((t) => (t.current || 0) === v).map((t) => t.manager).join(" and ");
+    const all = teams.map((t) => t.current || 0), top = Math.max(...all), low = Math.min(...all);
     out.push({
       key: `recap:${year}:${week}`,
       to: null,
       pref: "recap",
       message: {
         title: `Week ${week} in Review is up`,
-        body: `Top score ${top.manager} ${f2(top.current)}. Sacko ${low.manager} ${f2(low.current)}.`,
+        body: `Top score ${at(top)} ${f2(top)}.${playoffs ? "" : ` Sacko ${at(low)} ${f2(low)}.`}`,
         url: "index.html",
         tag: `recap-${week}`,
       },
