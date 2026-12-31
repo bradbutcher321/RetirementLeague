@@ -15,6 +15,7 @@
  *   poll_create { q, options, closes } / poll_close / poll_get
  *   push_later { title, body, to, url, at } / push_scheduled / push_cancel { id }
  * Public:
+ *   POST /push/due    sends the scheduled messages that are due (the app server's alarm)
  *   GET /polls        the open (or last closed) poll, its counts and who voted;
  *                     with a signed-in key, your own vote
  *   POST /polls/vote  { id, choice } signed in
@@ -23,6 +24,11 @@
 import { sessionManager } from "./auth.js";
 import { getSetting, logAction, setSetting } from "./roles.js";
 import { broadcast } from "./push.js";
+
+// The app's server holds an alarm for the next scheduled message (its Clock),
+// since the five crons leave gaps: hourly most of the time, nothing on Tuesdays.
+// false when it can't be asked, and then the crons are all there is.
+const wakeAt = async (env, at) => { try { return !!env.APP && (await env.APP.wake(at)) === true; } catch (err) { console.error("App alarm failed:", err); return false; } };
 
 const fail = (status, error, extra = {}) => ({ status, body: { error, ...extra } });
 const text = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
@@ -118,11 +124,14 @@ async function pushLater(env, body, who) {
   list.push(item);
   list.sort((a, b) => a.at - b.at);
   await setSetting(env, "push_later", list.slice(0, 30));
+  const exact = await wakeAt(env, at);
   await logAction(env, who, "push", `Set "${title}" to send ${new Date(at).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" })} ET`);
-  return { status: 200, body: { ok: true, item } };
+  return { status: 200, body: { ok: true, item, exact } };
 }
 async function pushScheduled(env) {
-  return { status: 200, body: { items: await getSetting(env, "push_later", []) } };
+  const items = await getSetting(env, "push_later", []);
+  // Asking here too sets the alarm for anything queued before it existed.
+  return { status: 200, body: { items, exact: await wakeAt(env, items[0] ? items[0].at : null) } };
 }
 async function pushCancel(env, body, who) {
   const list = await getSetting(env, "push_later", []);
@@ -132,16 +141,27 @@ async function pushCancel(env, body, who) {
   await logAction(env, who, "push", `Cancelled "${gone.title}"`);
   return { status: 200, body: { ok: true } };
 }
-/** From the cron: sends whatever is due. Runs on every scheduled() call. */
+/** Sends whatever is due: from every scheduled() run, and from the app
+ * server's alarm, so each message is claimed in push_sent before it goes. */
 export async function sendScheduledPushes(env) {
   const list = await getSetting(env, "push_later", []);
   const due = list.filter((x) => x.at <= Date.now());
   if (!due.length) return;
   await setSetting(env, "push_later", list.filter((x) => x.at > Date.now()));
   for (const x of due) {
+    const mine = await env.DB.prepare("INSERT OR IGNORE INTO push_sent (k, ts) VALUES (?1, ?2)").bind(`later:${x.id}`, Date.now()).run();
+    if (!mine.meta.changes) continue;
     const out = await broadcast(env, { title: x.title, body: x.body, url: x.url || undefined }, x.to).catch((err) => ({ error: String(err) }));
     await logAction(env, x.by, "push", out.error ? `Scheduled "${x.title}" failed: ${out.error}` : `Sent "${x.title}" as scheduled (${out.sent} of ${out.devices} devices)`);
   }
+}
+
+/** POST /push/due: the app server's alarm. It can only send what a
+ * commissioner already set to go by now. -> when the next one is */
+async function pushDue(request, env) {
+  await sendScheduledPushes(env);
+  const list = await getSetting(env, "push_later", []);
+  return { status: 200, body: { next: list[0] ? list[0].at : null } };
 }
 
 // ---------- What /site-info adds ----------
@@ -172,4 +192,5 @@ export async function leagueAdmin(env, body, who) {
 export const POLL_ROUTES = {
   "/polls": ["GET", pollsPublic],
   "/polls/vote": ["POST", pollVote],
+  "/push/due": ["POST", pushDue],
 };

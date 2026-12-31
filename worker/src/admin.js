@@ -244,7 +244,7 @@ async function activity(env) {
     subscriberSummary(env).catch(() => []),
     // Each manager's page views a day for two weeks (audit VIII #20), and
     // the pages people read over three.
-    env.DB.prepare("SELECT n.manager AS manager, h.day AS day, COUNT(*) AS views FROM hits h JOIN visitor_names n ON n.vid = h.vid WHERE h.day >= ?1 GROUP BY n.manager, h.day")
+    env.DB.prepare("SELECT n.manager AS manager, h.day AS day, COUNT(*) AS views, SUM(h.vid LIKE 'app-%') AS app FROM hits h JOIN visitor_names n ON n.vid = h.vid WHERE h.day >= ?1 GROUP BY n.manager, h.day")
       .bind(etDay(now - 13 * 864e5)).all().catch(() => ({ results: [] })),
     env.DB.prepare("SELECT page, COUNT(*) AS views, COUNT(DISTINCT vid) AS people FROM hits WHERE day >= ?1 GROUP BY page ORDER BY views DESC LIMIT 12")
       .bind(etDay(now - 20 * 864e5)).all().catch(() => ({ results: [] })),

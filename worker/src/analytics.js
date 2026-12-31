@@ -3,6 +3,8 @@
  * sends a random id it keeps in localStorage, plus which page was opened.
  *
  *   POST /hit    body (text/plain JSON) { vid, page, kind }  kind: "view" | "ping"
+ *                The iPhone app sends the same, with a vid that starts "app-",
+ *                which is all that tells its visits from the website's.
  *   getStats()   today's unique visitors / page views, active now, last 7 days, top pages
  *
  * "Days" are Eastern-time days, since that is when the league is playing.
@@ -106,7 +108,10 @@ export async function getWho(env) {
     if (who) p.byName.set(who, (p.byName.get(who) || 0) + r.views); else p.guestIds.add(r.vid);
     pages.set(r.page, p);
   }
+  // Which of today's managers came by on the iPhone app (vids "app-…").
+  const app = people(pageRows.results.map((r) => r.vid).filter((v) => v.startsWith("app-"))).names;
   return {
+    app,
     visitors: people(pageRows.results.map((r) => r.vid)),
     here: people(seenRows.results.map((r) => r.vid)),
     pages: [...pages.values()].sort((a, b) => b.views - a.views).slice(0, 8).map((p) => ({

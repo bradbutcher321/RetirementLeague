@@ -597,6 +597,8 @@ export async function checkLegReminders(env, now = new Date()) {
 /** Sends one message to every subscriber with `pref` on (no per-manager
  * targeting, no once-only key: the caller decides when to call). */
 export async function notifyPref(env, pref, message) {
+  // The site health alert also goes to the commissioners' iPhones: the app has no switch for it.
+  if (pref === "health") await tellApp(env, "message", { ...message, url: "commissioner.html#site" }, (await commissioners(env)).map((m) => m.toLowerCase()));
   if (!env.VAPID_PRIVATE_JWK) return;
   const { results: all } = await env.DB.prepare("SELECT * FROM push_subs").all();
   // The site health alert is the commissioners' (its switch is on the Commissioner
