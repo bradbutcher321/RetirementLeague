@@ -141,6 +141,11 @@ def season_final(year, teams, games, prizes, sacko=None):
         hi, lo = max(g["s1"], g["s2"]), min(g["s1"], g["s2"])
         return f"beat {loser} {num(hi)} to {num(lo)}"
 
+    def week_of(who, prize):
+        """The week this winner scored it: a tie can be from two different weeks."""
+        return next((g["week"] for g in games if g["year"] == year
+                     and any(g[p] == who and abs(g[s] - prize["score"]) < 0.005 for p, s in (("p1", "s1"), ("p2", "s2")))), prize["week"])
+
     out = {"year": year, "prizes": []}
     for prize in prizes:
         each = prize["amount"] / len(prize["winners"])
@@ -160,7 +165,7 @@ def season_final(year, teams, games, prizes, sacko=None):
                 out["prizes"].append({"label": "3rd place", "player": who, "sub": beat(game("3rd"), who), "amount": amount})
             elif label == "Highest Points (Week)":
                 out["prizes"].append({"label": "Top week", "player": who,
-                                      "sub": f"{num(prize['score'])} in Week {prize['week']}", "amount": amount})
+                                      "sub": f"{num(prize['score'])} in Week {week_of(who, prize)}", "amount": amount})
             elif label == "Highest Points (Season)":
                 out["prizes"].append({"label": "Most points", "player": who,
                                       "sub": f"{num(prize['score'])} all season", "amount": amount})
