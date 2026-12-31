@@ -32,13 +32,15 @@
 <script>
 (function () {
   // Only a plain path is passed on: letters, digits and the few marks a route uses.
-  var path = decodeURIComponent(location.hash.slice(1)).replace(/^\/+/, '');
-  if (!/^[A-Za-z0-9\/_\-?=&.%]*$/.test(path)) path = '';
+  // Left as it was sent: decoding "Joe%20G" made a space, and the check below then threw the whole path away.
+  var path = location.hash.slice(1).replace(/^\/+/, '');
+  if (!/^[A-Za-z0-9\/_\-?=&.%~!*'()]*$/.test(path)) path = '';
   var app = 'retirementleague://' + path, first = path.split(/[\/?]/)[0];
-  var pages = { matchup: ['index.html', 'This matchup'], parlay: ['parlay-results.html', 'This week\u2019s parlay'], h2h: ['head-to-head.html', 'Head to Head'], records: ['game-records.html', 'Game Records'], wrapped: ['wrapped.html', 'Wrapped'], standings: ['standings.html', 'Standings'], feed: ['feed.html', 'The Feed'], player: ['players.html', 'This player'], manager: ['franchise.html', 'This manager'] };
+  var pages = { matchup: ['index.html', 'This matchup'], parlay: ['parlay-results.html', 'This week\u2019s parlay'], h2h: ['head-to-head.html', 'Head to Head'], records: ['game-records.html', 'Game Records'], wrapped: ['wrapped.html', 'Wrapped'], standings: ['standings.html', 'Standings'], feed: ['feed.html', 'The Feed'], player: ['players.html', 'This player'], manager: ['franchise.html', 'This manager'], 'league-history': ['overview.html', 'League History'], draft: ['draft-board.html', 'Draft Board'] };
   var hit = pages[first];
   document.getElementById('go').href = app;
-  if (hit) { document.getElementById('site').href = hit[0]; document.getElementById('what').textContent = hit[1]; }
+  // The query goes too, so the website opens on the same manager, year and tab.
+  if (hit) { document.getElementById('site').href = hit[0] + (path.indexOf('?') < 0 ? '' : path.slice(path.indexOf('?'))); document.getElementById('what').textContent = hit[1]; }
   // iPhone asks "Open in Retirement League?" when the app is installed, and does nothing when it isn't.
   if (/iPhone|iPad|iPod/.test(navigator.userAgent)) setTimeout(function () { location.href = app; }, 250);
 })();
