@@ -19,9 +19,10 @@
  *          III #6, the Lineup Check box on the dashboard); one message per
  *          run however many starters, each starter once per week
  *   recap   every game this week is over, so Week in Review is up (everyone)
- *   record  a Game Records record was set or broken, good or bad -- a team
- *          score, margin, combined points, a starter's game (everyone; site
- *          audit III #14, the Record Watch box on the dashboard)
+ *   record  a Game Records record was set, broken or tied, good or bad, or
+ *          something landed in its top five -- a team score, margin,
+ *          combined points, a starter's game (everyone; site audit III #14,
+ *          the Record Watch box on the dashboard)
  *   parlay  your parlay leg hit, died or was voided
  *   rival   your Daddy / your Bitch (docs/rivals.js: who beats you most, who
  *          you beat most): the morning of the week's first kickoff when you
@@ -37,6 +38,11 @@
  *          7 PM ET and Thursday from 3 PM ET while Parlay Legs is open,
  *          only to a manager with no leg, saying how many are in
  *          (checkLegReminders, from the same cron run)
+ *   recap also carries "Your Wrapped is ready", once a season, when the title
+ *          game is in the site's own files (checkWrapped)
+ * Big plays go only to the iPhone app, which has a switch for them
+ *          (checkBigPlays): touchdowns and plays worth 5 or more, to both
+ *          sides of the matchup, as the Feed records them.
  * Each event is sent once: its key goes in push_sent the first time it is
  * seen, whether or not anyone was subscribed, so a new subscriber never
  * gets a backlog of things that already happened.
@@ -362,7 +368,7 @@ export function currentEvents(year, dashboard, parlay, book, rivals, now = new D
   // checkPushEvents fold the new ones for a manager into a single message.
   const LINEUP_SAY = { bye: "is on bye", out: "is out", zero: "is questionable and projected to score 0 points" };
   for (const m of dashboard.matchups || []) {
-    for (const [me, players] of [[m.awayManager, m.awayPlayers], [m.homeManager, m.homePlayers]]) {
+    for (const [me, players, team] of [[m.awayManager, m.awayPlayers, m.awayId], [m.homeManager, m.homePlayers, m.homeId]]) {
       if (!me) continue;
       for (const { player, kind } of LineupCheck.problems(players, dashboard, Date.now())) {
         out.push({
@@ -375,6 +381,7 @@ export function currentEvents(year, dashboard, parlay, book, rivals, now = new D
             body: `${player.name} (${player.slot}) ${LINEUP_SAY[kind]}.`,
             url: "index.html",
             tag: `lineup-${week}`,
+            team, // for the app's button that opens this team in ESPN
           },
         });
       }
@@ -385,14 +392,17 @@ export function currentEvents(year, dashboard, parlay, book, rivals, now = new D
   // box on the dashboard, record-watch.js). Each is sent once: the key names
   // the record and who, and the box can't flip back because a record that is
   // only "beaten" while games are live is one a score can't slip back from.
+  // Anything in the five best (or worst) ever is one too, the minute it's
+  // true; if it goes on to break the record, that's a second one.
   if (book && known && scored) {
-    
-    for (const m of dashboard.matchups || []) {
-      const game = RecordWatch.fromMatchup(m, year, week, known);
-      for (const it of RecordWatch.evaluate(book, game)) {
+    const games = (dashboard.matchups || []).map((m) => RecordWatch.fromMatchup(m, Number(year), week, known));
+    for (const game of games) {
+      for (const it of RecordWatch.evaluate(book, game, games)) {
+        const key = `record:${year}:${week}:${it.key}`, near = RecordWatch.top(it);
+        if (near) out.push({ key: `${key}:top`, unless: key, to: null, pref: "record", message: { ...near, url: "index.html", tag: `record-${year}-${week}-${it.key}` } });
         if (!it.achieved || it.rank !== 1) continue;
         out.push({
-          key: `record:${year}:${week}:${it.key}`,
+          key,
           to: null,
           pref: "record",
           message: {
@@ -510,7 +520,7 @@ export async function checkPushEvents(env, dashboard) {
 
   // Only the ones not seen before. The batch's INSERT OR IGNORE makes a
   // second overlapping cron run see them as already sent.
-  const keys = events.map((e) => e.key);
+  const keys = [...new Set(events.flatMap((e) => (e.unless ? [e.key, e.unless] : [e.key])))];
   const seen = new Map();
   for (let i = 0; i < keys.length; i += 50) {
     const chunk = keys.slice(i, i + 50);
@@ -518,7 +528,7 @@ export async function checkPushEvents(env, dashboard) {
     for (const r of results) seen.set(r.k, r.ts);
   }
   await backfillLog(env, events, seen).catch((err) => console.error("Alert log backfill failed:", err && err.stack || err));
-  const newEvents = events.filter((e) => !seen.has(e.key));
+  const newEvents = events.filter((e) => !seen.has(e.key) && !(e.unless && seen.has(e.unless)));
   if (!newEvents.length) return;
   const fresh = mergeEvents(newEvents);
   await recordSent(env, newEvents, fresh, Date.now());
@@ -597,6 +607,78 @@ export async function checkLegReminders(env, now = new Date()) {
   if (!fresh.length) return;
   await recordSent(env, fresh, fresh, now.getTime());
   await sendFresh(env, fresh);
+}
+
+// ---------- Big plays, for the iPhone app ----------
+const BIG = 5;                                  // points, the same as the Feed's Big plays
+const TDS = ["4", "25", "43", "101", "102", "105"]; // ESPN's touchdown stats: pass, rush, catch, two kinds of return, a defense's
+const PLAY_FRESH = 10 * 60 * 1000;              // a row older than this isn't news any more
+const PLAY_LATE = 5 * 3600 * 1000;              // this long after kickoff, a change is ESPN's correction
+
+/** Which of these score_events rows are worth an alert: a touchdown, or 5 or
+ * more at once. `rows` are newest first; `now` and `kick` (player id -> his
+ * kickoff) leave out what's old and what's a correction. */
+export function bigPlays(rows, now, kick = new Map()) {
+  const read = (s) => { try { return JSON.parse(s || "{}"); } catch (e) { return {}; } };
+  return rows.filter((r) => r.kind !== "proj" && r.player_id && r.delta > 0 && now - r.ts < PLAY_FRESH && !(now - kick.get(r.player_id) > PLAY_LATE)).map((r) => {
+    const s = read(r.stats), ps = read(r.prev_stats), td = TDS.some((k) => (s[k] || 0) > (ps[k] || 0));
+    return { r, s, ps, td };
+    // A defense opens with its shutout points, which isn't a play.
+  }).filter(({ r, ps, td }) => (td || r.delta >= BIG) && (td || r.pos !== "D/ST" || Object.keys(ps).length)).reverse();
+}
+
+/** Right after the Feed saves new rows. Each row goes once however many
+ * builds see it, and a touchdown that's taken back and given again isn't
+ * told twice: his total has to pass the best it's been. */
+export async function checkBigPlays(env, dashboard, now = Date.now()) {
+  if (!env.APP || !dashboard || dashboard.archived) return 0;
+  const season = Number(env.ESPN_YEAR), week = dashboard.week;
+  const { results } = await env.HISTORY_DB.prepare("SELECT * FROM score_events WHERE season = ?1 AND week = ?2 ORDER BY id DESC LIMIT 120").bind(season, week).all();
+  const sides = new Map(), kick = new Map();
+  for (const m of dashboard.matchups || []) {
+    for (const [a, b] of [["away", "home"], ["home", "away"]]) {
+      sides.set(m[a + "Manager"], { ms: m[a + "Score"], opp: m[b + "Manager"], os: m[b + "Score"] });
+      for (const p of m[a + "Players"] || []) if (p.game && Date.parse(p.game.date)) kick.set(p.id, Date.parse(p.game.date));
+    }
+  }
+  const plays = [];
+  for (const { r, s, ps } of bigPlays(results, now, kick)) {
+    const at = sides.get(r.manager);
+    if (!at) continue; // on a bye: nothing rides on it
+    const was = await env.HISTORY_DB.prepare("SELECT MAX(total) AS top FROM score_events WHERE season = ?1 AND week = ?2 AND player_id = ?3 AND id < ?4").bind(season, week, r.player_id, r.id).first();
+    if (was && was.top != null && r.total <= was.top + 0.005) continue;
+    const mine = await env.DB.prepare("INSERT OR IGNORE INTO push_sent (k, ts) VALUES (?1, ?2)").bind(`play:${season}:${week}:${r.id}`, now).run();
+    if (!mine.meta.changes) continue;
+    plays.push({ m: r.manager, ms: at.ms, opp: at.opp, os: at.os, pid: r.player_id, n: r.player, pos: r.pos, tm: r.team, d: r.delta, s, ps });
+  }
+  if (plays.length) await tellApp(env, "plays", { year: season, week, plays });
+  return plays.length;
+}
+
+// ---------- Season Wrapped ----------
+/** "Your 2026 Wrapped is ready", once a season: after the title game is final
+ * and in league.json, which is what Wrapped is made from (the nightly
+ * refresh, a few hours after Monday night). Between 8 AM and 11 PM Eastern.
+ * No cron runs on Tuesday, so anyone opening Live that morning sets it off;
+ * the first run Tuesday evening does if nobody has. */
+export async function checkWrapped(env, dashboard, now = new Date()) {
+  if (!env.VAPID_PRIVATE_JWK || !dashboard || dashboard.archived || !dashboard.regularSeasonWeeks || dashboard.week <= dashboard.regularSeasonWeeks) return false;
+  const teams = (dashboard.teams || []).filter((t) => t.manager), hour = Number(etParts(now).hour), year = Number(env.ESPN_YEAR);
+  if (!teams.length || hour < 8 || hour >= 23) return false;
+  const key = `wrapped:${year}`;
+  if (await env.DB.prepare("SELECT 1 AS x FROM push_sent WHERE k = ?1").bind(key).first()) return false;
+  const title = (await leagueRows()).find((g) => g.year === year && g.type === "Champ" && g.winner && g.winner !== "In Progress");
+  // Still that week and someone's still to play: not over yet, whatever the file says.
+  if (!title || (dashboard.week === title.week && teams.some((t) => t.remaining || t.inPlay))) return false;
+  const mine = await env.DB.prepare("INSERT OR IGNORE INTO push_sent (k, ts) VALUES (?1, ?2)").bind(key, now.getTime()).run();
+  if (!mine.meta.changes) return false;
+  const events = teams.map((t) => ({
+    key: `${key}:${t.manager}`, to: t.manager, pref: "recap",
+    message: { title: `Your ${year} Wrapped is ready`, body: "Best week, worst lineup call, and the rest of your season.", url: `wrapped.html?m=${encodeURIComponent(t.manager)}&year=${year}`, tag: `wrapped-${year}` },
+  }));
+  await recordSent(env, events, events, now.getTime());
+  await sendFresh(env, events);
+  return true;
 }
 
 /** Sends one message to every subscriber with `pref` on (no per-manager

@@ -5,7 +5,8 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
-import { currentEvents } from "../src/push.js";
+import { checkBigPlays, checkWrapped, currentEvents } from "../src/push.js";
+import RecordWatch from "../../docs/record-watch.js";
 import { SANTA_ROUTES } from "../src/santa.js";
 
 /** Cloudflare's D1, near enough, over a database in memory. */
@@ -93,4 +94,67 @@ test("asking about Unwrap night: only those who haven't answered, once an hour, 
   assert.deepEqual(sent.map((m) => [m.body, m.to]), [["Saturday, 6:00 PM at Jon's house. Say you're in, or that you can't make it.", rest.map((n) => n.toLowerCase())]]);
   assert.equal((await post("Jon", { action: "rsvp" })).body.error, "asked_already");
   assert.equal(sent.length, 1);
+});
+
+test("records: the five best ever as well, with everyone tied, and consolation games only for highs", () => {
+  const g = (year, week, p1, s1, p2, s2, type = "Reg") => ({ year, week, type, p1, p2, s1, s2, winner: s1 > s2 ? p1 : p2 });
+  const past = [g(2019, 1, "Kris", 170, "TJ", 90), g(2020, 2, "Jon", 165, "TJ", 90), g(2020, 3, "Brad", 160, "Jeff", 91), g(2021, 4, "Ben", 150, "Jeff", 92), g(2021, 5, "Chad", 150, "Jeff", 93), g(2022, 6, "Joe K", 149, "Jeff", 60)];
+  const book = RecordWatch.build(past, null);
+  const run = (s, over = {}) => of(currentEvents(2026, week(14, { ...Object.fromEntries(NAMES.map((n) => [n, 100])), ...s }, {}, over), null, book, null), "record").filter((e) => /teamHi/.test(e.key)).map((e) => [e.key.replace("record:2026:14:teamHi:", ""), e.message.title, e.message.body]);
+  assert.deepEqual(run({ Kris: 162 }), [["Kris:top", "3rd highest score ever", "Kris scored 162.00. Record 170.00 · Kris 2019 Week 1."]]);
+  assert.deepEqual(run({ Kris: 150 }), [["Kris:top", "Tied for the 4th highest score ever", "Kris scored 150.00, the same as Ben 2021 Week 4 and Chad 2021 Week 5. Record 170.00 · Kris 2019 Week 1."]]);
+  assert.deepEqual(run({ Kris: 170 }), [["Kris:top", "Tied for the highest score ever", "Kris scored 170.00, the same as Kris 2019 Week 1."]]);
+  // Two in one week, one of them the other's opponent: both ranks count both.
+  assert.deepEqual(run({ Kris: 171.2, TJ: 172 }).map((x) => x.slice(0, 2)).sort(), [["Kris:top", "2nd highest score ever"], ["TJ", "New league scoring record"]]);
+});
+
+test("a record is told while they're still playing, and once more if it goes on to break it", () => {
+  const book = RecordWatch.build([{ year: 2019, week: 1, type: "Reg", p1: "Kris", p2: "TJ", s1: 170, s2: 90, winner: "Kris" }], null), s = { ...Object.fromEntries(NAMES.map((n) => [n, 50])), Kris: 120 };
+  const e = of(currentEvents(2026, week(14, s, { Kris: 1 }), null, book, null), "record").filter((x) => /teamHi:Kris/.test(x.key));
+  assert.deepEqual(e.map((x) => [x.message.title, x.message.body, x.unless]), [["2nd highest score ever", "Kris is at 120.00 and still playing. Record 170.00 · Kris 2019 Week 1.", "record:2026:14:teamHi:Kris"]]);
+  assert.deepEqual(of(currentEvents(2026, week(14, { ...s, Kris: 171 }, { Kris: 1 }), null, book, null), "record").filter((x) => /teamHi:Kris/.test(x.key)).map((x) => x.key), ["record:2026:14:teamHi:Kris"]);
+});
+
+test("a consolation game never makes a low", () => {
+  const book = RecordWatch.build([{ year: 2019, week: 1, type: "Reg", p1: "Kris", p2: "TJ", s1: 170, s2: 90, winner: "Kris" }], null);
+  const keys = of(currentEvents(2026, week(17, { ...scores, Ben: 20 }), null, book, null), "record").map((e) => e.key.split(":")[3]);
+  assert.ok(keys.length && keys.every((k) => ["teamHi", "lossHi"].includes(k)), keys.join());
+});
+
+const feedSchema = `CREATE TABLE score_events (id INTEGER PRIMARY KEY, season, week, ts, player_id, manager, player, pos, prev, total, delta, stats, prev_stats, team, opp, kind)`;
+test("big plays: touchdowns and 5 or more, once each, never a correction or a shutout's opening points", async () => {
+  const HISTORY_DB = d1(feedSchema), DB = d1(schema), sent = [], now = Date.parse("2027-01-03T19:00:00Z"), kick = "2027-01-03T18:00Z";
+  const env = { ESPN_YEAR: "2026", HISTORY_DB, DB, APP: { plays: async (x) => void sent.push(...x.plays.map((p) => [p.n, p.m, p.opp, p.d])) } };
+  const d = week(17, scores), row = (pid, m, n, pos, total, delta, s, ps, over = {}) => HISTORY_DB.db.prepare("INSERT INTO score_events (season, week, ts, player_id, manager, player, pos, total, delta, stats, prev_stats, kind) VALUES (2026, 17, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(over.ts || now - 1000, pid, m, n, pos, total, delta, JSON.stringify(s), JSON.stringify(ps), over.kind || null);
+  d.matchups[0].awayPlayers = [{ id: 1, game: { date: kick } }, { id: 7, game: { date: "2027-01-03T10:00Z" } }];
+  row(1, "Ben", "Touchdown", "RB", 8, 3, { 25: 1 }, {}); row(2, "Brad", "Long one", "WR", 9, 5.2, { 42: 52 }, {}); row(3, "Brad", "Short", "WR", 4, 4.9, { 42: 49 }, {});
+  row(-16004, "Kris", "Shutout D/ST", "D/ST", 10, 10, { 120: 0 }, {}); row(5, "TJ", "Old", "RB", 20, 20, { 25: 1 }, {}, { ts: now - 3600e3 }); row(7, "Ben", "Corrected", "RB", 20, 6, { 25: 1 }, {});
+  row(0, "Brad", "Lineup change", "", 0, 9, {}, {}, { kind: "proj" }); row(9, "Brad", "Taken back", "WR", 2, -6, {}, { 43: 1 });
+  await checkBigPlays(env, d, now); await checkBigPlays(env, d, now);
+  assert.deepEqual(sent, [["Touchdown", "Ben", "Brad", 3], ["Long one", "Brad", "Ben", 5.2]]);
+  // His touchdown comes off, then goes back on: no news. The next one is.
+  sent.length = 0;
+  row(1, "Ben", "Touchdown", "RB", 5, -3, {}, { 25: 1 }); row(1, "Ben", "Touchdown", "RB", 8, 3, { 25: 1 }, {}); row(1, "Ben", "Touchdown", "RB", 14, 6, { 25: 2 }, { 25: 1 });
+  await checkBigPlays(env, d, now);
+  assert.deepEqual(sent, [["Touchdown", "Ben", "Brad", 6]]);
+});
+
+test("Wrapped: once, by day, after the title game is in the site's files", async () => {
+  const DB = d1(schema), sent = [], env = { ESPN_YEAR: "2026", DB, VAPID_PRIVATE_JWK: "x", APP: { events: async (e) => void sent.push(...e) } }, was = globalThis.fetch, clock = Date.now;
+  let winner = "In Progress", t = clock();
+  // league.json is kept ten minutes, so each look is an hour on.
+  Date.now = () => (t += 3600e3);
+  globalThis.fetch = async () => Response.json({ games: [[2025, 17, "Champ", "Kris", "TJ", 100, 90, "Kris"], [2026, 17, "Champ", "Brad", "Jon", 120, 110, winner]] });
+  try {
+    const at = (iso, n = 17, left) => checkWrapped(env, week(n, scores, left), new Date(iso));
+    assert.equal(await at("2027-01-05T15:00:00Z"), false);
+    winner = "Brad";
+    assert.equal(await at("2027-01-05T08:00:00Z"), false); // 3 AM Eastern
+    assert.equal(await at("2027-01-05T15:00:00Z", 14), false);
+    assert.equal(await at("2027-01-04T15:00:00Z", 17, { Kris: 1 }), false);
+    assert.equal(await at("2027-01-05T15:00:00Z", 18, { Kris: 9 }), true); // ESPN already on to week 18
+    assert.equal(await at("2027-01-05T16:00:00Z"), false);
+    assert.equal(sent.length, 12);
+    assert.deepEqual(sent.find((e) => e.to === "Joe G").message.url, "wrapped.html?m=Joe%20G&year=2026");
+  } finally { globalThis.fetch = was; Date.now = clock; }
 });
